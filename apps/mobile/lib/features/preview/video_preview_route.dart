@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../library/models.dart';
 import '../../library/repository.dart';
@@ -8,7 +9,6 @@ import '../../ui/browsing_session.dart';
 import '../../ui/media_poster.dart';
 import '../../ui/media_layout.dart';
 import '../../ui/paper.dart';
-import '../../ui/paper_icons.dart';
 import '../../ui/playback_session.dart';
 import '../../ui/player.dart';
 import '../../ui/preferences.dart';
@@ -37,6 +37,7 @@ class _VideoPreviewRouteState extends State<VideoPreviewRoute>
   LibraryRepository get repo => widget.repository;
   late final browsing = BrowsingSession(repo, recordOpens: true);
   final playback = PlaybackSession();
+  final timeline = ValueNotifier<PlaybackTimeline>(const PlaybackTimeline());
   double playbackSpeed = 1.0;
   bool busy = false, obscured = false;
   String error = '', notice = '';
@@ -117,6 +118,7 @@ class _VideoPreviewRouteState extends State<VideoPreviewRoute>
     widget.preferences.removeListener(changed);
     browsing.removeListener(changed);
     browsing.dispose();
+    timeline.dispose();
     unawaited(playback.close());
     super.dispose();
   }
@@ -618,320 +620,517 @@ class _VideoPreviewRouteState extends State<VideoPreviewRoute>
     ),
   );
 
+  Widget _buildBottomDock(
+    LibraryVideo current,
+    bool controlsEnabled,
+    double textScale,
+  ) {
+    final tagNames = [
+      for (final id in current.tags) repo.tagName(id),
+    ]..sort();
+    final maxVisible = textScale >= 1.5 ? 1 : 2;
+    final visibleTags = tagNames.take(maxVisible).toList();
+    final overflowCount = tagNames.length - visibleTags.length;
+    return Container(
+      key: const Key('preview-bottom-dock'),
+      decoration: BoxDecoration(
+        color: const Color(0xff111612),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: .06)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        left: false,
+        right: false,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    enabled: controlsEnabled,
+                    label: '视频标签',
+                    child: InkWell(
+                      key: const Key('preview-tags'),
+                      onTap: controlsEnabled ? tags : null,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: visibleTags.isEmpty
+                            ? Row(
+                                children: [
+                                  Icon(
+                                    Icons.add,
+                                    size: 15,
+                                    color: const Color(0xffb9cba9).withValues(
+                                      alpha: controlsEnabled ? .92 : .4,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      '添加标签',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: controlsEnabled ? .72 : .34,
+                                        ),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : textScale >= 1.5
+                            ? Text(
+                                overflowCount > 0
+                                    ? '# ${visibleTags.first} +$overflowCount'
+                                    : '# ${visibleTags.first}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(
+                                    alpha: controlsEnabled ? .88 : .4,
+                                  ),
+                                  fontSize: 11.5,
+                                  height: 1.15,
+                                ),
+                              )
+                            : Row(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < visibleTags.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0) const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: .1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '# ${visibleTags[i]}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: controlsEnabled ? .88 : .4,
+                                            ),
+                                            fontSize: 11.5,
+                                            height: 1.15,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (overflowCount > 0) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '+$overflowCount',
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: controlsEnabled ? .62 : .32,
+                                        ),
+                                        fontSize: 11.5,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ValueListenableBuilder<PlaybackTimeline>(
+                  valueListenable: timeline,
+                  builder: (context, value, _) {
+                    final total = value.duration > Duration.zero
+                        ? value.duration
+                        : Duration(seconds: current.seconds);
+                    return Text(
+                      '${timeLabel(value.position)} / ${timeLabel(total)}',
+                      key: const Key('playback-time'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: value.seeking
+                            ? const Color(0xffb9cba9)
+                            : Colors.white.withValues(alpha: .68),
+                        fontSize: 11.5,
+                        fontWeight: value.seeking
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = browsing.current;
     final disabled = busy || current == null || repo.backupRestorePending;
     final controlsEnabled = !disabled && !obscured;
     final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
-    return PopScope<void>(
-      canPop: leaving,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(leave());
-      },
-      child: Scaffold(
-        key: const Key('video-preview-route'),
-        backgroundColor: const Color(0xff111612),
-        body: SafeArea(
-          top: false,
-          left: false,
-          right: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final compactRail =
-                  constraints.maxHeight < 440 || textScale >= 1.5;
-              final tagCount = current?.tags.length ?? 0;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  closing
-                      ? const ColoredBox(color: Colors.black)
-                      : current == null || !data.connected
-                      ? Theme(
-                          data: Paper.darkTheme,
-                          child: EmptyView(
-                            data.connected
-                                ? '本次范围已没有可播放的视频'
-                                : '连接已失效，请返回重新连接',
-                            action: TextButton(
-                              onPressed: leave,
-                              child: const Text('返回来源'),
-                            ),
-                          ),
-                        )
-                      : Theme(
-                          data: Paper.darkTheme,
-                          child: MovieStage(
-                            key: ValueKey(repo.playbackIdentity),
-                            videos: [
-                              for (final id in data.round)
-                                data.videos.firstWhere(
-                                  (video) => video.id == id,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarColor: Color(0xff111612),
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: PopScope<void>(
+        canPop: leaving,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(leave());
+        },
+        child: Scaffold(
+          key: const Key('video-preview-route'),
+          backgroundColor: const Color(0xff111612),
+          body: Column(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compactRail =
+                        constraints.maxHeight < 440 || textScale >= 1.5;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        closing
+                            ? const ColoredBox(color: Colors.black)
+                            : current == null || !data.connected
+                            ? Theme(
+                                data: Paper.darkTheme,
+                                child: EmptyView(
+                                  data.connected
+                                      ? '本次范围已没有可播放的视频'
+                                      : '连接已失效，请返回重新连接',
+                                  action: TextButton(
+                                    onPressed: leave,
+                                    child: const Text('返回来源'),
+                                  ),
                                 ),
-                            ],
-                            index: data.position,
-                            onStep: step,
-                            suspended: obscured || repo.backupRestorePending,
-                            session: playback,
-                            inlineControls: true,
-                            playbackSpeed: playbackSpeed,
-                            onSpeedChanged: (speed) {
-                              if (mounted && playbackSpeed != speed) {
-                                setState(() => playbackSpeed = speed);
-                              }
-                            },
-                            preloadAdjacent:
-                                widget.preferences.preloadAdjacent,
-                            onUnauthorized: (source) =>
-                                unawaited(repo.mediaUnauthorized(source)),
-                            onPlaybackFailure: (video) async {
-                              final identity = repo.playbackIdentity;
-                              final message = await repo.playbackFailure(
-                                video.source,
-                              );
-                              // Recovery can dispose the failed page while
-                              // selecting its successor. Keep the explanation
-                              // on this route, after the old decoder is gone.
-                              if (mounted &&
-                                  !closing &&
-                                  repo.playbackIdentity == identity &&
-                                  message != null &&
-                                  browsing.current?.id != video.id) {
-                                setState(() => error = message);
-                              }
-                              return message;
-                            },
-                          ),
-                        ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x7A000000), Colors.transparent],
-                        ),
-                      ),
-                      child: SafeArea(
-                        bottom: false,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              height: 48,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: Row(
-                                  children: [
-                                    IconButton(
-                                      key: const Key('preview-back'),
-                                      tooltip: '返回来源',
-                                      onPressed: leave,
-                                      color: Colors.white,
-                                      icon: const Icon(
-                                        Icons.arrow_back_ios_new,
-                                        size: 18,
-                                        shadows: _overlayShadows,
+                              )
+                            : Theme(
+                                data: Paper.darkTheme,
+                                child: MovieStage(
+                                  key: ValueKey(repo.playbackIdentity),
+                                  videos: [
+                                    for (final id in data.round)
+                                      data.videos.firstWhere(
+                                        (video) => video.id == id,
                                       ),
-                                    ),
-                                    Expanded(
-                                      child: InkWell(
-                                        key: const Key('preview-scope'),
-                                        onTap: busy || obscured ? null : queue,
-                                        borderRadius: BorderRadius.circular(20),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 8,
+                                  ],
+                                  index: data.position,
+                                  onStep: step,
+                                  suspended:
+                                      obscured || repo.backupRestorePending,
+                                  session: playback,
+                                  inlineControls: true,
+                                  playbackSpeed: playbackSpeed,
+                                  onSpeedChanged: (speed) {
+                                    if (mounted && playbackSpeed != speed) {
+                                      setState(() => playbackSpeed = speed);
+                                    }
+                                  },
+                                  timelineNotifier: timeline,
+                                  hideInlineTime: true,
+                                  preloadAdjacent:
+                                      widget.preferences.preloadAdjacent,
+                                  onUnauthorized: (source) =>
+                                      unawaited(repo.mediaUnauthorized(source)),
+                                  onPlaybackFailure: (video) async {
+                                    final identity = repo.playbackIdentity;
+                                    final message = await repo.playbackFailure(
+                                      video.source,
+                                    );
+                                    // Recovery can dispose the failed page while
+                                    // selecting its successor. Keep the explanation
+                                    // on this route, after the old decoder is gone.
+                                    if (mounted &&
+                                        !closing &&
+                                        repo.playbackIdentity == identity &&
+                                        message != null &&
+                                        browsing.current?.id != video.id) {
+                                      setState(() => error = message);
+                                    }
+                                    return message;
+                                  },
+                                ),
+                              ),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0x7A000000), Colors.transparent],
+                              ),
+                            ),
+                            child: SafeArea(
+                              bottom: false,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    height: 48,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          IconButton(
+                                            key: const Key('preview-back'),
+                                            tooltip: '返回来源',
+                                            onPressed: leave,
+                                            color: Colors.white,
+                                            icon: const Icon(
+                                              Icons.arrow_back_ios_new,
+                                              size: 18,
+                                              shadows: _overlayShadows,
+                                            ),
                                           ),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  sourceLabel,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 12.5,
-                                                    shadows: _overlayShadows,
-                                                  ),
+                                          Expanded(
+                                            child: InkWell(
+                                              key: const Key('preview-scope'),
+                                              onTap: busy || obscured
+                                                  ? null
+                                                  : queue,
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 8,
+                                                    ),
+                                                child: Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        sourceLabel,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 12.5,
+                                                          shadows:
+                                                              _overlayShadows,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      '${current == null ? 0 : browsing.position + 1} / ${repo.playbackTotal}',
+                                                      key: const Key(
+                                                        'preview-position',
+                                                      ),
+                                                      style: TextStyle(
+                                                        color: Colors.white
+                                                            .withValues(
+                                                              alpha: .88,
+                                                            ),
+                                                        fontSize: 12.5,
+                                                        fontFeatures: const [
+                                                          FontFeature.tabularFigures(),
+                                                        ],
+                                                        shadows:
+                                                            _overlayShadows,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    const Icon(
+                                                      Icons.grid_view,
+                                                      size: 16,
+                                                      color: Colors.white70,
+                                                      shadows: _overlayShadows,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
-                                              const SizedBox(width: 8),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: '视频操作',
+                                            onPressed: busy || obscured
+                                                ? null
+                                                : more,
+                                            color: Colors.white,
+                                            icon: const Icon(
+                                              Icons.more_horiz,
+                                              shadows: _overlayShadows,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (notice.isNotEmpty) _buildUndoPill(),
+                                  if (error.isNotEmpty) _buildErrorPill(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!closing && current != null && data.connected)
+                          Positioned(
+                            right: 6,
+                            bottom: compactRail ? 20 : 32,
+                            child: SafeArea(
+                              top: false,
+                              left: false,
+                              bottom: false,
+                              child: Column(
+                                key: const Key('preview-rail'),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Theme(
+                                    data: Paper.darkTheme,
+                                    child: PaperMenuButton<double>(
+                                      key: const Key('preview-speed'),
+                                      tooltip: '播放速度',
+                                      enabled: controlsEnabled,
+                                      initialValue: playbackSpeed,
+                                      onSelected: (speed) =>
+                                          setState(() => playbackSpeed = speed),
+                                      itemBuilder: (_) => [.5, 1.0, 1.5, 2.0]
+                                          .map(
+                                            (speed) => PopupMenuItem(
+                                              value: speed,
+                                              child: Text(_formatSpeed(speed)),
+                                            ),
+                                          )
+                                          .toList(),
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: compactRail ? 38 : 48,
+                                        ),
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: compactRail ? 4 : 6,
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
                                               Text(
-                                                '${current == null ? 0 : browsing.position + 1} / ${repo.playbackTotal}',
-                                                key: const Key(
-                                                  'preview-position',
-                                                ),
+                                                _formatSpeed(playbackSpeed),
                                                 style: TextStyle(
                                                   color: Colors.white
-                                                      .withValues(alpha: .88),
-                                                  fontSize: 12.5,
+                                                      .withValues(
+                                                        alpha: controlsEnabled
+                                                            ? .9
+                                                            : .36,
+                                                      ),
+                                                  fontSize: compactRail
+                                                      ? 12
+                                                      : 13,
+                                                  fontWeight: FontWeight.w600,
                                                   fontFeatures: const [
                                                     FontFeature.tabularFigures(),
                                                   ],
                                                   shadows: _overlayShadows,
                                                 ),
                                               ),
-                                              const SizedBox(width: 4),
-                                              const Icon(
-                                                Icons.grid_view,
-                                                size: 16,
-                                                color: Colors.white70,
-                                                shadows: _overlayShadows,
-                                              ),
+                                              if (!compactRail) ...[
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  '倍速',
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  style: TextStyle(
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: controlsEnabled
+                                                              ? .82
+                                                              : .36,
+                                                        ),
+                                                    fontSize: 10.5,
+                                                    height: 1.15,
+                                                    shadows: _overlayShadows,
+                                                  ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),
                                       ),
                                     ),
-                                    IconButton(
-                                      tooltip: '视频操作',
-                                      onPressed: busy || obscured ? null : more,
-                                      color: Colors.white,
-                                      icon: const Icon(
-                                        Icons.more_horiz,
-                                        shadows: _overlayShadows,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (notice.isNotEmpty) _buildUndoPill(),
-                            if (error.isNotEmpty) _buildErrorPill(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (!closing && current != null && data.connected)
-                    Positioned(
-                      right: 6,
-                      bottom: compactRail ? 28 : 42,
-                      child: SafeArea(
-                        top: false,
-                        left: false,
-                        child: Column(
-                          key: const Key('preview-rail'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Theme(
-                              data: Paper.darkTheme,
-                              child: PaperMenuButton<double>(
-                                key: const Key('preview-speed'),
-                                tooltip: '播放速度',
-                                enabled: controlsEnabled,
-                                initialValue: playbackSpeed,
-                                onSelected: (speed) =>
-                                    setState(() => playbackSpeed = speed),
-                                itemBuilder: (_) => [.5, 1.0, 1.5, 2.0]
-                                    .map(
-                                      (speed) => PopupMenuItem(
-                                        value: speed,
-                                        child: Text(_formatSpeed(speed)),
-                                      ),
-                                    )
-                                    .toList(),
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minWidth: 44,
-                                    minHeight: compactRail ? 38 : 48,
                                   ),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: compactRail ? 4 : 6,
+                                  _railAction(
+                                    key: const Key('preview-order'),
+                                    icon: Icon(
+                                      data.order == PlayOrder.random
+                                          ? Icons.shuffle
+                                          : Icons.format_list_numbered,
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          _formatSpeed(playbackSpeed),
-                                          style: TextStyle(
-                                            color: Colors.white.withValues(
-                                              alpha: controlsEnabled ? .9 : .36,
-                                            ),
-                                            fontSize: compactRail ? 12 : 13,
-                                            fontWeight: FontWeight.w600,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                            shadows: _overlayShadows,
-                                          ),
-                                        ),
-                                        if (!compactRail) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '倍速',
-                                            maxLines: 1,
-                                            softWrap: false,
-                                            style: TextStyle(
-                                              color: Colors.white.withValues(
-                                                alpha: controlsEnabled
-                                                    ? .82
-                                                    : .36,
-                                              ),
-                                              fontSize: 10.5,
-                                              height: 1.15,
-                                              shadows: _overlayShadows,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
+                                    label: data.order == PlayOrder.random
+                                        ? '随机'
+                                        : '顺序',
+                                    tooltip: data.order == PlayOrder.random
+                                        ? '随机预览'
+                                        : '顺序预览',
+                                    onTap: controlsEnabled ? chooseOrder : null,
+                                    compact: compactRail,
                                   ),
-                                ),
+                                  _railAction(
+                                    key: const Key('preview-quick-delete'),
+                                    icon: const Icon(Icons.delete_outline),
+                                    label: '移除',
+                                    tooltip: '移入回收站',
+                                    onTap: controlsEnabled
+                                        ? () => remove(current.id)
+                                        : null,
+                                    compact: compactRail,
+                                  ),
+                                ],
                               ),
                             ),
-                            _railAction(
-                              key: const Key('preview-order'),
-                              icon: Icon(
-                                data.order == PlayOrder.random
-                                    ? Icons.shuffle
-                                    : Icons.format_list_numbered,
-                              ),
-                              label: data.order == PlayOrder.random
-                                  ? '随机'
-                                  : '顺序',
-                              tooltip: data.order == PlayOrder.random
-                                  ? '随机预览'
-                                  : '顺序预览',
-                              onTap: controlsEnabled ? chooseOrder : null,
-                              compact: compactRail,
-                            ),
-                            _railAction(
-                              key: const Key('preview-tags'),
-                              icon: const PaperIcon(PaperGlyph.tag),
-                              label: tagCount > 0 ? '标签 $tagCount' : '标签',
-                              tooltip: '视频标签',
-                              onTap: controlsEnabled ? tags : null,
-                              compact: compactRail,
-                            ),
-                            _railAction(
-                              key: const Key('preview-quick-delete'),
-                              icon: const Icon(Icons.delete_outline),
-                              label: '移除',
-                              tooltip: '移入回收站',
-                              onTap: controlsEnabled
-                                  ? () => remove(current.id)
-                                  : null,
-                              compact: compactRail,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              if (!closing && current != null && data.connected)
+                _buildBottomDock(current, controlsEnabled, textScale),
+            ],
           ),
         ),
       ),

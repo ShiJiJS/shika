@@ -287,6 +287,26 @@ class _MediaTagEditorState extends State<MediaTagEditor> {
     }
   }
 
+  Future<void> createFromSearch() async {
+    final name = search.text.trim();
+    if (saving || !writable || name.isEmpty || widget.selectionOnly) return;
+    newName.text = name;
+    setState(() {
+      saving = true;
+      error = '';
+    });
+    try {
+      if (await addDraft()) {
+        search.clear();
+        await load();
+      }
+    } catch (failure) {
+      if (validConnection) showError(failure.toString());
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   Future<void> save() async {
     if (saving ||
         !writable ||
@@ -385,11 +405,12 @@ class _MediaTagEditorState extends State<MediaTagEditor> {
             onSubmitted: (_) => create(),
           ),
         ),
-        const SizedBox(width: 12),
-        TextButton(
+        const SizedBox(width: 8),
+        TextButton.icon(
           key: const Key('tag-assignment-add'),
           onPressed: enabled && newName.text.trim().isNotEmpty ? create : null,
-          child: const Text('添加'),
+          icon: const Icon(Icons.add, size: 17),
+          label: const Text('添加'),
         ),
       ],
     );
@@ -498,18 +519,39 @@ class _MediaTagEditorState extends State<MediaTagEditor> {
               ],
             ),
           ],
-          const SizedBox(height: 16),
-          if (wide && !widget.selectionOnly)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: searchField),
-                const SizedBox(width: 16),
-                Expanded(child: createField),
-              ],
-            )
-          else
+          const SizedBox(height: 12),
+          if (!widget.selectionOnly) ...[
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: createField),
+                  const SizedBox(width: 16),
+                  Expanded(child: searchField),
+                ],
+              )
+            else ...[
+              createField,
+              const SizedBox(height: 10),
+              searchField,
+            ],
+          ] else
             searchField,
+          if (!widget.selectionOnly &&
+              search.text.trim().isNotEmpty &&
+              !items.any((tag) => tag.name == search.text.trim()) &&
+              !names.values.contains(search.text.trim())) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('tag-assignment-quick-create'),
+                onPressed: enabled ? createFromSearch : null,
+                icon: const Icon(Icons.add, size: 17),
+                label: Text('新建并选中「${search.text.trim()}」'),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (loading || namesLoading) const PaperLinearProgressIndicator(),
           if (removed) note('部分已选标签已被移除，请取消这些选择后再保存。'),
@@ -550,10 +592,6 @@ class _MediaTagEditorState extends State<MediaTagEditor> {
               onPressed: enabled ? () => load(more: true) : null,
               child: const Text('更多标签'),
             ),
-          if (!widget.selectionOnly && !wide) ...[
-            const SizedBox(height: 16),
-            createField,
-          ],
           if (!writable && !connectionChanged) note('正在恢复管理数据，请完成后重新打开。'),
           if (error.isNotEmpty)
             Padding(

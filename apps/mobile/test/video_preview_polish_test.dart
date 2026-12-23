@@ -189,12 +189,61 @@ void main() {
       );
       await frames(t);
 
-      // Scheme A progress bar is flush to the bottom edge of the preview viewport.
+      // Scheme A progress bar sits on the boundary above the Mode A bottom dock.
       final routeRect = t.getRect(find.byKey(const Key('video-preview-route')));
+      final dockRect = t.getRect(find.byKey(const Key('preview-bottom-dock')));
       final trackRect = t.getRect(find.byKey(const Key('video-progress')));
-      expect(trackRect.bottom, closeTo(routeRect.bottom, 1.0));
+      expect(dockRect.bottom, closeTo(routeRect.bottom, 1.0));
+      expect(dockRect.height, greaterThanOrEqualTo(38.0));
+      expect(trackRect.bottom, closeTo(dockRect.top, 1.0));
       expect(trackRect.left, closeTo(routeRect.left, 1.0));
       expect(trackRect.right, closeTo(routeRect.right, 1.0));
+
+      // R1 rail has 3 streamlined actions; tags entry lives in the bottom dock.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('preview-rail')),
+          matching: find.byKey(const Key('preview-tags')),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('preview-bottom-dock')),
+          matching: find.byKey(const Key('preview-tags')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('preview-bottom-dock')),
+          matching: find.byKey(const Key('playback-time')),
+        ),
+        findsOneWidget,
+      );
+
+      // Tapping bottom dock tags opens the editor with top quick-add & search quick-create.
+      await t.tap(find.byKey(const Key('preview-tags')));
+      await frames(t);
+      expect(find.byKey(const Key('tag-assignment-new')), findsOneWidget);
+      expect(find.byKey(const Key('tag-assignment-add')), findsOneWidget);
+      final newFieldTop =
+          t.getTopLeft(find.byKey(const Key('tag-assignment-new'))).dy;
+      final searchFieldTop =
+          t.getTopLeft(find.byKey(const Key('tag-assignment-search'))).dy;
+      expect(newFieldTop, lessThan(searchFieldTop));
+      await t.enterText(find.byKey(const Key('tag-assignment-search')), '夜色测试');
+      await frames(t);
+      final quickCreate = find.byKey(const Key('tag-assignment-quick-create'));
+      expect(quickCreate, findsOneWidget);
+      await t.tap(quickCreate);
+      await frames(t);
+      await t.tap(find.byKey(const Key('tag-assignment-save')));
+      await frames(t);
+      expect(
+        repo.current!.tags.map(repo.tagName),
+        contains('夜色测试'),
+      );
 
       // Horizontal drag on the video surface shows seek preview pill and seeks.
       final surface = find.byKey(const Key('video-gesture-surface'));

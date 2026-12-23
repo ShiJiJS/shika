@@ -14,6 +14,18 @@ import 'device_controls.dart';
 import 'media_poster.dart';
 import 'playback_session.dart';
 
+class PlaybackTimeline {
+  const PlaybackTimeline({
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
+    this.seeking = false,
+  });
+
+  final Duration position;
+  final Duration duration;
+  final bool seeking;
+}
+
 class MovieStage extends StatefulWidget {
   const MovieStage({
     super.key,
@@ -27,6 +39,8 @@ class MovieStage extends StatefulWidget {
     this.preloadDelay = const Duration(milliseconds: 350),
     this.playbackSpeed = 1.0,
     this.onSpeedChanged,
+    this.timelineNotifier,
+    this.hideInlineTime = false,
     this.onPlaybackFailure,
     this.session,
     this.inlineControls = false,
@@ -41,6 +55,8 @@ class MovieStage extends StatefulWidget {
   final Duration preloadDelay;
   final double playbackSpeed;
   final ValueChanged<double>? onSpeedChanged;
+  final ValueNotifier<PlaybackTimeline>? timelineNotifier;
+  final bool hideInlineTime;
   final Future<String?> Function(LibraryVideo)? onPlaybackFailure;
   final PlaybackSession? session;
   final bool inlineControls;
@@ -285,6 +301,8 @@ class _MovieStageState extends State<MovieStage> with WidgetsBindingObserver {
               suspended: widget.suspended,
               playbackSpeed: widget.playbackSpeed,
               onSpeedChanged: widget.onSpeedChanged,
+              timelineNotifier: widget.timelineNotifier,
+              hideInlineTime: widget.hideInlineTime,
               onActiveReady: _handleActiveReady,
               footer: widget.footerBuilder?.call(video),
               onUnauthorized: widget.onUnauthorized,
@@ -315,6 +333,8 @@ class _MoviePage extends StatefulWidget {
     required this.suspended,
     this.playbackSpeed = 1.0,
     this.onSpeedChanged,
+    this.timelineNotifier,
+    this.hideInlineTime = false,
     this.onActiveReady,
     this.footer,
     this.onUnauthorized,
@@ -327,6 +347,8 @@ class _MoviePage extends StatefulWidget {
   final PlaybackSession session;
   final double playbackSpeed;
   final ValueChanged<double>? onSpeedChanged;
+  final ValueNotifier<PlaybackTimeline>? timelineNotifier;
+  final bool hideInlineTime;
   final ValueChanged<String>? onActiveReady;
   final Widget? footer;
   final void Function(MediaSource)? onUnauthorized;
@@ -878,6 +900,8 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
                     _baseSpeed = speed;
                     widget.onSpeedChanged?.call(speed);
                   },
+                  timelineNotifier: widget.timelineNotifier,
+                  hideInlineTime: widget.hideInlineTime,
                   isPlayRequested: () => _playRequested,
                   onPlayRequested: _changePlayRequest,
                 ),
@@ -922,6 +946,8 @@ class PlayerSurface extends StatefulWidget {
     this.onFullscreen,
     this.footer,
     this.onSpeedChanged,
+    this.timelineNotifier,
+    this.hideInlineTime = false,
     this.isPlayRequested,
     this.onPlayRequested,
     this.inlineControls = false,
@@ -932,6 +958,8 @@ class PlayerSurface extends StatefulWidget {
   final VoidCallback? onExit, onFullscreen;
   final Widget? footer;
   final ValueChanged<double>? onSpeedChanged;
+  final ValueNotifier<PlaybackTimeline>? timelineNotifier;
+  final bool hideInlineTime;
   final bool Function()? isPlayRequested;
   final ValueChanged<bool>? onPlayRequested;
   final bool inlineControls;
@@ -978,10 +1006,45 @@ class _PlayerSurfaceState extends State<PlayerSurface>
     }
   }
 
+  void _publishTimeline() {
+    final notifier = widget.timelineNotifier;
+    if (notifier == null || widget.fullscreen) return;
+    final v = controller.value;
+    final pos = Duration(
+      milliseconds: (_seeking ? _seekMs : v.position.inMilliseconds).round(),
+    );
+    final current = notifier.value;
+    if (current.position == pos &&
+        current.duration == v.duration &&
+        current.seeking == _seeking) {
+      return;
+    }
+    if (WidgetsBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          notifier.value = PlaybackTimeline(
+            position: pos,
+            duration: v.duration,
+            seeking: _seeking,
+          );
+        }
+      });
+    } else {
+      notifier.value = PlaybackTimeline(
+        position: pos,
+        duration: v.duration,
+        seeking: _seeking,
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    controller.addListener(_publishTimeline);
+    _publishTimeline();
     if (widget.fullscreen) {
       unawaited(_readLevels());
     }
@@ -1074,6 +1137,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
       _controls = true;
       _seekMs = initialMs;
     });
+    _publishTimeline();
   }
 
   void _moveSeek(
@@ -1094,6 +1158,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
               duration,
             ),
     );
+    _publishTimeline();
   }
 
   Future<void> _tapSeek(double localX, double trackWidth) async {
@@ -1130,6 +1195,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
     final target = cancel ? _seekStart : _seekMs;
     _resumeAfterSeek = false;
     setState(() => _seeking = false);
+    _publishTimeline();
     try {
       await player.seekTo(Duration(milliseconds: target.round()));
       if (current() &&
@@ -1257,29 +1323,30 @@ class _PlayerSurfaceState extends State<PlayerSurface>
     final trackHeight = _seeking ? 5.0 : (!_playRequested ? 3.5 : 2.5);
     final dotSize = _seeking ? 10.0 : (!_playRequested ? 7.0 : 0.0);
     return [
-      Positioned(
-        left: 12,
-        bottom: 10,
-        child: IgnorePointer(
-          child: PaperAnimatedOpacity(
-            opacity: _controls ? 1 : 0,
-            duration: MediaLayout.motion(context, 160),
-            child: KeyedSubtree(
-              key: const Key('playback-controls'),
-              child: Text(
-                '${timeLabel(position)} / ${timeLabel(value.duration)}',
-                key: const Key('playback-time'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                  shadows: _subtleTextShadows,
+      if (!widget.hideInlineTime)
+        Positioned(
+          left: 12,
+          bottom: 10,
+          child: IgnorePointer(
+            child: PaperAnimatedOpacity(
+              opacity: _controls ? 1 : 0,
+              duration: MediaLayout.motion(context, 160),
+              child: KeyedSubtree(
+                key: const Key('playback-controls'),
+                child: Text(
+                  '${timeLabel(position)} / ${timeLabel(value.duration)}',
+                  key: const Key('playback-time'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                    shadows: _subtleTextShadows,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       Positioned(
         key: const Key('playback-controls-layer'),
         left: 0,
@@ -1393,10 +1460,15 @@ class _PlayerSurfaceState extends State<PlayerSurface>
   void didUpdateWidget(PlayerSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != controller) {
+      oldWidget.controller.removeListener(_publishTimeline);
+      controller.addListener(_publishTimeline);
       _seekGeneration++;
       _seeking = false;
       _seekPlayIntent = null;
       _cancelLevel();
+      _publishTimeline();
+    } else if (oldWidget.timelineNotifier != widget.timelineNotifier) {
+      _publishTimeline();
     }
     if (!widget.interactionsEnabled) {
       _endBoost();
@@ -1420,6 +1492,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
 
   @override
   void dispose() {
+    controller.removeListener(_publishTimeline);
     _seekGeneration++;
     _levelGeneration++;
     _deviceEnabled = false;
@@ -1635,7 +1708,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
                     left: widget.inlineControls ? 12 : null,
                     right: widget.inlineControls ? null : 12,
                     bottom: widget.inlineControls
-                        ? (_controls ? 34 : 16)
+                        ? (widget.hideInlineTime ? 14 : (_controls ? 34 : 16))
                         : (_controls ? 66 : 32),
                     child: FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
