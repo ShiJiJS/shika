@@ -57,16 +57,19 @@ void main() {
       await frames(t);
       expect(find.byType(MovieStage), findsOneWidget);
       expect(t.takeException(), isNull);
-      // The catalog entry now starts in quick cleanup. Return to ordinary
-      // preview before exercising the existing open/close and layout checks.
-      expect(find.byKey(const Key('preview-cleanup')), findsOneWidget);
-      await t.tap(find.byKey(const Key('preview-quick')));
-      await frames(t);
-      final controls = find.byKey(const Key('playback-controls'));
-      final play = find
-          .descendant(of: controls, matching: find.byType(TextButton))
-          .first;
-      await t.tap(play);
+      // Ordinary preview and quick cleanup share one immersive R1 layout.
+      expect(find.byKey(const Key('preview-rail')), findsOneWidget);
+      expect(find.byKey(const Key('preview-cleanup')), findsNothing);
+      expect(find.byKey(const Key('preview-quick')), findsNothing);
+      expect(
+        find.byKey(const Key('preview-quick-delete')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('preview-tags')).hitTestable(),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const Key('video-gesture-surface')));
       await frames(t);
       expect(
         t
@@ -79,24 +82,27 @@ void main() {
         isFalse,
       );
       final center = find.byKey(const Key('inline-play'));
-      if (center.evaluate().isNotEmpty) {
-        expect(center.hitTestable(), findsOneWidget);
-        expect(t.getRect(center).overlaps(t.getRect(controls)), isFalse);
-      }
-      expect(play.hitTestable(), findsOneWidget);
-      await t.tap(play);
-      await frames(t);
-      final identity = repo.playbackIdentity;
-      final current = repo.current!.id;
-      await t.tap(find.byKey(const Key('preview-quick')));
+      final progressTouch = find.byKey(const Key('video-progress-touch'));
+      expect(center.hitTestable(), findsOneWidget);
+      expect(t.getRect(center).overlaps(t.getRect(progressTouch)), isFalse);
+      expect(
+        t.getRect(center).overlaps(t.getRect(find.byKey(const Key('preview-rail')))),
+        isFalse,
+      );
+      await t.tap(center);
       await frames(t);
       expect(
-        find.byKey(const Key('preview-quick-delete')).hitTestable(),
-        findsOneWidget,
+        t
+            .widget<MovieStage>(find.byType(MovieStage))
+            .session!
+            .debugPlayers
+            .single
+            .value
+            .isPlaying,
+        isTrue,
       );
-      expect(t.takeException(), isNull);
-      await t.tap(find.byKey(const Key('preview-quick')));
-      await frames(t);
+      final identity = repo.playbackIdentity;
+      final current = repo.current!.id;
       await t.tap(find.byKey(const Key('preview-order')));
       await frames(t);
       expect(find.text('预览顺序'), findsOneWidget);
@@ -149,23 +155,17 @@ void main() {
         t.getSize(find.byKey(const Key('preview-queue-frame'))).width,
         profile.$1.width,
       );
-      final coveredPlay = find
-          .descendant(
-            of: find.byKey(const Key('playback-controls')),
-            matching: find.byType(TextButton),
-          )
-          .first;
-      expect(t.widget<TextButton>(coveredPlay).onPressed, isNull);
       expect(
         t
             .widget<PopupMenuButton<double>>(
-              find.descendant(
-                of: find.byKey(const Key('playback-controls')),
-                matching: find.bySubtype<PopupMenuButton<double>>(),
-              ),
+              find.byKey(const Key('preview-speed')),
             )
             .enabled,
         isFalse,
+      );
+      expect(
+        t.widget<InkResponse>(find.byKey(const Key('preview-quick-delete'))).onTap,
+        isNull,
       );
       expect(t.takeException(), isNull);
       expect(repo.playbackIdentity, identity);
@@ -178,7 +178,11 @@ void main() {
             find.byKey(const Key('preview-end-return')).evaluate().isEmpty;
         step++
       ) {
-        await t.tap(find.byKey(const Key('preview-next')));
+        final stage = t.getRect(find.byKey(const Key('video-stage')));
+        await t.dragFrom(
+          Offset(stage.center.dx, stage.top + stage.height * 0.78),
+          Offset(0, -stage.height * 0.6),
+        );
         await frames(t);
       }
       final count = find.text('共 ${repo.playbackTotal} 个视频');

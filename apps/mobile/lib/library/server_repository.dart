@@ -1165,6 +1165,10 @@ class ServerLibraryRepository extends LibraryRepository
       status: status ?? VideoStatus.values.byName(data['status']),
       originalPath: originalPath,
       createdAt: (data['created_at'] as num?)?.toDouble() ?? 0,
+      sizeBytes: (data['size'] as num?)?.toInt() ?? 0,
+      width: (data['width'] as num?)?.toInt() ?? 0,
+      height: (data['height'] as num?)?.toInt() ?? 0,
+      videoCodec: (data['video_codec'] as String?) ?? '',
     );
   }
 

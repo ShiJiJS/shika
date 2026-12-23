@@ -166,6 +166,11 @@ class VideoTag {
 }
 
 class LibraryVideo {
+  static const int maxPreloadBytes = 80 * 1024 * 1024;
+  static const int maxPreloadPixels = 2560 * 1440;
+  static const int maxPreloadLongEdge = 2160;
+  static const int maxPreloadUnknownSizeSeconds = 180;
+
   LibraryVideo({
     required this.id,
     required this.path,
@@ -179,15 +184,33 @@ class LibraryVideo {
     this.status = VideoStatus.available,
     this.originalPath,
     this.createdAt = 0,
+    this.sizeBytes = 0,
+    this.width = 0,
+    this.height = 0,
+    this.videoCodec = '',
   }) : tags = Set.unmodifiable(tags);
-  final String id, path, rootId, poster, type;
+  final String id, path, rootId, poster, type, videoCodec;
   final bool portrait;
-  final int seconds;
+  final int seconds, sizeBytes, width, height;
   final MediaSource source;
   final Set<String> tags;
   final VideoStatus status;
   final String? originalPath;
   final double createdAt;
+  bool get safeToPreload {
+    if (sizeBytes > maxPreloadBytes) return false;
+    if (width > 0 && height > 0) {
+      final longEdge = width > height ? width : height;
+      if (longEdge >= maxPreloadLongEdge || width * height > maxPreloadPixels) {
+        return false;
+      }
+    }
+    if (sizeBytes <= 0 && seconds > maxPreloadUnknownSizeSeconds) {
+      return false;
+    }
+    return true;
+  }
+
   String get name => basename(path);
   String get displayTitle {
     final dot = name.lastIndexOf('.');
@@ -224,6 +247,10 @@ class LibraryVideo {
     status: status ?? this.status,
     originalPath: originalPath ?? this.originalPath,
     createdAt: createdAt,
+    sizeBytes: sizeBytes,
+    width: width,
+    height: height,
+    videoCodec: videoCodec,
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -238,6 +265,10 @@ class LibraryVideo {
     'status': status.name,
     'originalPath': originalPath,
     'createdAt': createdAt,
+    if (sizeBytes > 0) 'sizeBytes': sizeBytes,
+    if (width > 0) 'width': width,
+    if (height > 0) 'height': height,
+    if (videoCodec.isNotEmpty) 'videoCodec': videoCodec,
   };
   factory LibraryVideo.fromJson(Map<String, dynamic> j) => LibraryVideo(
     id: j['id'],
@@ -252,6 +283,10 @@ class LibraryVideo {
     status: VideoStatus.values.byName(j['status']),
     originalPath: j['originalPath'],
     createdAt: (j['createdAt'] as num?)?.toDouble() ?? 0,
+    sizeBytes: (j['sizeBytes'] as num?)?.toInt() ?? 0,
+    width: (j['width'] as num?)?.toInt() ?? 0,
+    height: (j['height'] as num?)?.toInt() ?? 0,
+    videoCodec: (j['videoCodec'] as String?) ?? '',
   );
 }
 

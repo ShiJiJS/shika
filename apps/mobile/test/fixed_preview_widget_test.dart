@@ -219,15 +219,22 @@ void main() {
       expect(repo.snapshot.round, ['v1']);
       expect(repo.snapshot.recentVideos.keys.toSet(), {'v1'});
       final identity = repo.playbackIdentity;
-      await t.tap(find.byKey(const Key('preview-next')));
-      await frames(t);
+      Future<void> swipeNext() async {
+        final stage = t.getRect(find.byKey(const Key('video-stage')));
+        await t.dragFrom(
+          Offset(stage.center.dx, stage.top + stage.height * 0.78),
+          Offset(0, -stage.height * 0.6),
+        );
+        await frames(t);
+      }
+
+      await swipeNext();
       expect(find.text('本次范围已到末尾'), findsOneWidget);
       await t.tap(find.byKey(const Key('preview-restart')));
       await frames(t);
       expect(repo.playbackIdentity, identity);
       expect(repo.snapshot.round, ['v1']);
-      await t.tap(find.byKey(const Key('preview-next')));
-      await frames(t);
+      await swipeNext();
       await t.tap(find.byKey(const Key('preview-end-return')));
       await frames(t);
       final exitDeadline = DateTime.now().add(const Duration(seconds: 5));
@@ -268,7 +275,7 @@ void main() {
       await frames(t);
       final selected = repo.current!.id;
       expect(repo.snapshot.round, hasLength(3));
-      await t.tap(find.text('打标签'));
+      await t.tap(find.byKey(const Key('preview-tags')));
       await frames(t);
       await t.tap(
         find.ancestor(

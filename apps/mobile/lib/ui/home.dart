@@ -2419,7 +2419,7 @@ class _LibraryHomeState extends State<LibraryHome> {
         key: const Key('preload-setting'),
         icon: Icons.slow_motion_video,
         title: '准备相邻视频',
-        subtitle: '前后各一条；关闭可减少网络与解码占用',
+        subtitle: '当前视频就绪后预备下一条，大视频自动跳过',
         value: widget.preferences.preloadAdjacent,
         onChanged: busy
             ? null

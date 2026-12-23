@@ -6,6 +6,9 @@ import 'package:video_player/video_player.dart';
 /// Owns a bounded set of native decoders and serializes audible handover.
 /// A late initialization can never resume a page that has lost selection.
 class PlaybackSession {
+  PlaybackSession({this.maxPlayers = 2}) : assert(maxPlayers >= 1);
+
+  final int maxPlayers;
   final Set<VideoPlayerController> _players = {};
   VideoPlayerController? _selected;
   // The visible decoder stays protected while initializing or temporarily paused.
@@ -34,10 +37,32 @@ class PlaybackSession {
         await player.dispose();
         return false;
       }
-      if (_players.length >= 3) {
-        final victim = _players.firstWhere(
-          (item) => item != _selected && item != _current,
-        );
+      while (_players.length >= maxPlayers) {
+        VideoPlayerController? victim;
+        for (final item in _players) {
+          if (item != _selected && item != _current) {
+            victim = item;
+            break;
+          }
+        }
+        if (victim == null) {
+          if (!current) {
+            await player.dispose();
+            return false;
+          }
+          for (final item in _players) {
+            if (item != player && item != _current) {
+              victim = item;
+              break;
+            }
+          }
+          victim ??= _players.firstWhere((item) => item != player);
+        }
+        if (_selected == victim) {
+          _selected = null;
+          _revision++;
+        }
+        if (_current == victim) _current = null;
         _players.remove(victim);
         await victim.dispose();
       }
@@ -112,6 +137,16 @@ class PlaybackSession {
       if (_players.remove(player)) await player.dispose();
     });
   }
+
+  Future<void> releaseInactive() => _enqueue(() async {
+    final victims = _players
+        .where((item) => item != _current && item != _selected)
+        .toList();
+    for (final victim in victims) {
+      _players.remove(victim);
+      await victim.dispose();
+    }
+  });
 
   Future<void> close() {
     _closed = true;

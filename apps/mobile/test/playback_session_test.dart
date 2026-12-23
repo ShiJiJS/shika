@@ -71,12 +71,14 @@ void main() {
     final neighbors = List.generate(3, (i) => SimulatedPlayer('neighbor$i'));
     await session.attach(current, current: true);
     await session.attach(neighbors[0]);
-    await session.attach(neighbors[1]);
     await session.silence(current);
+    await session.attach(neighbors[1]);
     await session.attach(neighbors[2]);
     expect(current.released, isFalse);
     expect(neighbors[0].released, isTrue);
-    expect(session.debugPlayers, hasLength(3));
+    expect(neighbors[1].released, isTrue);
+    expect(neighbors[2].released, isFalse);
+    expect(session.debugPlayers, hasLength(2));
     await session.close();
   });
   test('new audio waits for the old native pause acknowledgement', () async {
@@ -102,7 +104,7 @@ void main() {
   test(
     'superseding a delayed handover never starts the intermediate video',
     () async {
-      final session = PlaybackSession();
+      final session = PlaybackSession(maxPlayers: 3);
       final first = SimulatedPlayer('a'),
           obsolete = SimulatedPlayer('b'),
           latest = SimulatedPlayer('c');
@@ -126,15 +128,20 @@ void main() {
 
   test('decoder cap protects the current video and closing rejects late preparation', () async {
     final session = PlaybackSession();
-    final players = List.generate(5, (i) => SimulatedPlayer('$i'));
-    for (final player in players.take(3)) {
+    final players = List.generate(4, (i) => SimulatedPlayer('$i'));
+    for (final player in players.take(2)) {
       await session.attach(player);
     }
     await session.select(players.first, valid: () => true);
-    await session.attach(players[3]);
+    await session.attach(players[2]);
     expect(players.first.released, isFalse);
     expect(players[1].released, isTrue);
-    expect(session.debugPlayers, hasLength(3));
+    expect(players[2].released, isFalse);
+    expect(session.debugPlayers, hasLength(2));
+    await session.releaseInactive();
+    expect(players.first.released, isFalse);
+    expect(players[2].released, isTrue);
+    expect(session.debugPlayers, hasLength(1));
     await session.close();
     expect(await session.attach(players.last), isFalse);
     expect(players.every((p) => p.released), isTrue);

@@ -24,6 +24,9 @@ class MovieStage extends StatefulWidget {
     this.footerBuilder,
     this.onUnauthorized,
     this.preloadAdjacent = true,
+    this.preloadDelay = const Duration(milliseconds: 350),
+    this.playbackSpeed = 1.0,
+    this.onSpeedChanged,
     this.onPlaybackFailure,
     this.session,
     this.inlineControls = false,
@@ -35,6 +38,9 @@ class MovieStage extends StatefulWidget {
   final Widget Function(LibraryVideo)? footerBuilder;
   final void Function(MediaSource)? onUnauthorized;
   final bool preloadAdjacent;
+  final Duration preloadDelay;
+  final double playbackSpeed;
+  final ValueChanged<double>? onSpeedChanged;
   final Future<String?> Function(LibraryVideo)? onPlaybackFailure;
   final PlaybackSession? session;
   final bool inlineControls;
@@ -42,13 +48,80 @@ class MovieStage extends StatefulWidget {
   State<MovieStage> createState() => _MovieStageState();
 }
 
-class _MovieStageState extends State<MovieStage> {
+class _MovieStageState extends State<MovieStage> with WidgetsBindingObserver {
   late final _session = widget.session ?? PlaybackSession();
   late final PageController _pages = PageController(initialPage: widget.index);
   bool _changing = false;
   int _transition = 0;
   double _edgeDrag = 0;
   final Set<String> _posters = {};
+  String? _readyVideoId;
+  bool _allowAdjacentPreload = false;
+  bool _memoryConstrained = false;
+  Timer? _preloadTimer;
+
+  String? get _currentVideoId =>
+      widget.index >= 0 && widget.index < widget.videos.length
+      ? widget.videos[widget.index].id
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
+    if (!_memoryConstrained || _allowAdjacentPreload) {
+      setState(() {
+        _memoryConstrained = true;
+        _allowAdjacentPreload = false;
+      });
+    }
+    unawaited(_session.releaseInactive());
+  }
+
+  void _scheduleAdjacentPreload(String videoId) {
+    _preloadTimer?.cancel();
+    _preloadTimer = null;
+    if (!widget.preloadAdjacent ||
+        widget.suspended ||
+        _memoryConstrained ||
+        videoId != _currentVideoId) {
+      if (_allowAdjacentPreload && mounted) {
+        setState(() => _allowAdjacentPreload = false);
+      }
+      return;
+    }
+    if (widget.preloadDelay <= Duration.zero) {
+      if (!_allowAdjacentPreload && mounted) {
+        setState(() => _allowAdjacentPreload = true);
+      }
+      return;
+    }
+    _preloadTimer = Timer(widget.preloadDelay, () {
+      if (!mounted ||
+          !widget.preloadAdjacent ||
+          widget.suspended ||
+          _memoryConstrained ||
+          _currentVideoId != videoId ||
+          _readyVideoId != videoId) {
+        return;
+      }
+      if (!_allowAdjacentPreload) {
+        setState(() => _allowAdjacentPreload = true);
+      }
+    });
+  }
+
+  void _handleActiveReady(String videoId) {
+    if (!mounted || videoId != _currentVideoId) return;
+    _readyVideoId = videoId;
+    _scheduleAdjacentPreload(videoId);
+  }
 
   @override
   void didChangeDependencies() {
@@ -80,6 +153,26 @@ class _MovieStageState extends State<MovieStage> {
   void didUpdateWidget(MovieStage oldWidget) {
     super.didUpdateWidget(oldWidget);
     _prefetchPosters();
+    final oldVideoId =
+        oldWidget.index >= 0 && oldWidget.index < oldWidget.videos.length
+        ? oldWidget.videos[oldWidget.index].id
+        : null;
+    final nextVideoId = _currentVideoId;
+    if (oldVideoId != nextVideoId) {
+      _preloadTimer?.cancel();
+      _preloadTimer = null;
+      _allowAdjacentPreload = false;
+      if (_readyVideoId != nextVideoId) _readyVideoId = null;
+    } else if (!widget.preloadAdjacent || widget.suspended) {
+      _preloadTimer?.cancel();
+      _preloadTimer = null;
+      _allowAdjacentPreload = false;
+    } else if (nextVideoId != null &&
+        _readyVideoId == nextVideoId &&
+        !_allowAdjacentPreload &&
+        !_memoryConstrained) {
+      _scheduleAdjacentPreload(nextVideoId);
+    }
     final roundChanged = !listEquals(
       oldWidget.videos.map((v) => v.id).toList(),
       widget.videos.map((v) => v.id).toList(),
@@ -174,25 +267,38 @@ class _MovieStageState extends State<MovieStage> {
             );
             return index < 0 ? null : index;
           },
-          itemBuilder: (context, index) => _MoviePage(
-            key: ValueKey(widget.videos[index].id),
-            video: widget.videos[index],
-            active: index == widget.index,
-            prepare:
-                index == widget.index ||
-                (widget.preloadAdjacent && (index - widget.index).abs() <= 1),
-            session: _session,
-            suspended: widget.suspended,
-            footer: widget.footerBuilder?.call(widget.videos[index]),
-            onUnauthorized: widget.onUnauthorized,
-            onPlaybackFailure: widget.onPlaybackFailure,
-            inlineControls: widget.inlineControls,
-          ),
+          itemBuilder: (context, index) {
+            final video = widget.videos[index];
+            final canPreloadNext =
+                widget.preloadAdjacent &&
+                !widget.suspended &&
+                !_memoryConstrained &&
+                _allowAdjacentPreload &&
+                index == widget.index + 1 &&
+                video.safeToPreload;
+            return _MoviePage(
+              key: ValueKey(video.id),
+              video: video,
+              active: index == widget.index,
+              prepare: index == widget.index || canPreloadNext,
+              session: _session,
+              suspended: widget.suspended,
+              playbackSpeed: widget.playbackSpeed,
+              onSpeedChanged: widget.onSpeedChanged,
+              onActiveReady: _handleActiveReady,
+              footer: widget.footerBuilder?.call(video),
+              onUnauthorized: widget.onUnauthorized,
+              onPlaybackFailure: widget.onPlaybackFailure,
+              inlineControls: widget.inlineControls,
+            );
+          },
         ),
       );
 
   @override
   void dispose() {
+    _preloadTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _pages.dispose();
     if (widget.session == null) unawaited(_session.close());
     super.dispose();
@@ -207,6 +313,9 @@ class _MoviePage extends StatefulWidget {
     required this.prepare,
     required this.session,
     required this.suspended,
+    this.playbackSpeed = 1.0,
+    this.onSpeedChanged,
+    this.onActiveReady,
     this.footer,
     this.onUnauthorized,
     this.onPlaybackFailure,
@@ -216,6 +325,9 @@ class _MoviePage extends StatefulWidget {
   final bool active, suspended;
   final bool prepare;
   final PlaybackSession session;
+  final double playbackSpeed;
+  final ValueChanged<double>? onSpeedChanged;
+  final ValueChanged<String>? onActiveReady;
   final Widget? footer;
   final void Function(MediaSource)? onUnauthorized;
   final Future<String?> Function(LibraryVideo)? onPlaybackFailure;
@@ -235,7 +347,7 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
   bool _loading = false;
   bool _playRequested = false;
   bool? _orientationPlayIntent;
-  double _baseSpeed = 1;
+  late double _baseSpeed = widget.playbackSpeed;
   final _screenRevision = ValueNotifier(0);
   PaperPageRoute<void>? _fullscreenRoute;
   NavigatorState? _fullscreenNavigator;
@@ -298,6 +410,13 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(_MoviePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.playbackSpeed != widget.playbackSpeed) {
+      _baseSpeed = widget.playbackSpeed;
+      final player = _controller;
+      if (player != null && player.value.isInitialized) {
+        unawaited(player.setPlaybackSpeed(_baseSpeed));
+      }
+    }
     if (oldWidget.video.id != widget.video.id ||
         oldWidget.video.source.location != widget.video.source.location ||
         !mapEquals(
@@ -329,6 +448,12 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
         _controller?.value.isInitialized == true) {
       unawaited(_activate(rewind: !oldWidget.active));
       _resumeAfterSuspension = false;
+      if (!oldWidget.active) {
+        final readyId = widget.video.id;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && widget.active) widget.onActiveReady?.call(readyId);
+        });
+      }
     }
   }
 
@@ -482,17 +607,22 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
       await next.setLooping(true);
       await next.setPlaybackSpeed(_baseSpeed);
       await next.seekTo(Duration.zero);
-      if (widget.active && !widget.suspended) {
-        await widget.session.select(
-          next,
-          valid: () =>
-              mounted &&
-              generation == _generation &&
-              widget.active &&
-              !widget.suspended &&
-              _foreground,
-          play: autoplay,
-        );
+      if (widget.active) {
+        if (!widget.suspended) {
+          await widget.session.select(
+            next,
+            valid: () =>
+                mounted &&
+                generation == _generation &&
+                widget.active &&
+                !widget.suspended &&
+                _foreground,
+            play: autoplay,
+          );
+        }
+        if (mounted && generation == _generation && widget.active) {
+          widget.onActiveReady?.call(widget.video.id);
+        }
       }
     } catch (error) {
       final description = error.toString().toLowerCase();
@@ -620,7 +750,10 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
                     _orientationPlayIntent = _playRequested;
                     Navigator.pop(context);
                   },
-                  onSpeedChanged: (speed) => _baseSpeed = speed,
+                  onSpeedChanged: (speed) {
+                    _baseSpeed = speed;
+                    widget.onSpeedChanged?.call(speed);
+                  },
                   isPlayRequested: () => _playRequested,
                   onPlayRequested: _changePlayRequest,
                 );
@@ -741,7 +874,10 @@ class _MoviePageState extends State<_MoviePage> with WidgetsBindingObserver {
                   inlineControls: widget.inlineControls,
                   footer: widget.footer,
                   onFullscreen: widget.video.portrait ? null : _fullscreen,
-                  onSpeedChanged: (speed) => _baseSpeed = speed,
+                  onSpeedChanged: (speed) {
+                    _baseSpeed = speed;
+                    widget.onSpeedChanged?.call(speed);
+                  },
                   isPlayRequested: () => _playRequested,
                   onPlayRequested: _changePlayRequest,
                 ),
@@ -918,20 +1054,25 @@ class _PlayerSurfaceState extends State<PlayerSurface>
     if (mounted) setState(() {});
   }
 
-  void _startSeek() {
+  void _startSeek({double? trackX, double? trackWidth}) {
     if (!widget.interactionsEnabled || !_deviceEnabled || _seeking) return;
     _seekGeneration++;
     _endBoost();
     _hideTimer?.cancel();
+    final duration = controller.value.duration.inMilliseconds.toDouble();
     _seekStart = controller.value.position.inMilliseconds.toDouble();
     _seekDx = 0;
+    final initialMs =
+        trackX != null && trackWidth != null && trackWidth > 0 && duration > 0
+        ? (trackX / trackWidth * duration).clamp(0.0, duration)
+        : _seekStart;
     _resumeAfterSeek = _playRequested;
     _seekPlayIntent = _resumeAfterSeek;
     unawaited(controller.pause());
     setState(() {
       _seeking = true;
       _controls = true;
-      _seekMs = _seekStart;
+      _seekMs = initialMs;
     });
   }
 
@@ -943,18 +1084,40 @@ class _PlayerSurfaceState extends State<PlayerSurface>
     if (!_seeking) return;
     final duration = controller.value.duration.inMilliseconds.toDouble();
     final width = trackWidth ?? context.size!.width;
+    if (width <= 0) return;
     _seekDx += details.delta.dx;
     setState(
       () => _seekMs = track
-          ? ((details.localPosition.dx - 16) / (width - 32) * duration).clamp(
-              0,
-              duration,
-            )
+          ? (details.localPosition.dx / width * duration).clamp(0.0, duration)
           : (_seekStart + _seekDx / width * duration.clamp(0, 120000)).clamp(
-              0,
+              0.0,
               duration,
             ),
     );
+  }
+
+  Future<void> _tapSeek(double localX, double trackWidth) async {
+    if (!widget.interactionsEnabled || !_deviceEnabled || trackWidth <= 0) {
+      return;
+    }
+    final duration = controller.value.duration.inMilliseconds.toDouble();
+    if (duration <= 0) return;
+    final generation = ++_seekGeneration;
+    final player = controller;
+    final target = (localX / trackWidth * duration).clamp(0.0, duration);
+    _endBoost();
+    _hideTimer?.cancel();
+    setState(() => _controls = true);
+    try {
+      await player.seekTo(Duration(milliseconds: target.round()));
+    } catch (_) {
+      if (mounted && generation == _seekGeneration && player == controller) {
+        _message('调整进度失败，请重试');
+      }
+    }
+    if (mounted && generation == _seekGeneration && player == controller) {
+      if (_playRequested) _scheduleHide();
+    }
   }
 
   Future<void> _finishSeek({bool cancel = false}) async {
@@ -1078,192 +1241,152 @@ class _PlayerSurfaceState extends State<PlayerSurface>
     if (mounted) setState(() => _feedback = null);
   }
 
-  ({bool stacked, bool separateSpeed, double height}) _inlineLayout(
+  static const _subtleTextShadows = [
+    Shadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 1)),
+  ];
+
+  List<Widget> _inlineMinimalProgress(
     VideoPlayerValue value,
     Duration position,
-    double width,
   ) {
-    final style = DefaultTextStyle.of(context).style.copyWith(fontSize: 12);
-    double measure(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final result = painter.width;
-      painter.dispose();
-      return result;
-    }
-
-    final timeWidth = measure(
-      '${timeLabel(position)} / ${timeLabel(value.duration)}',
-    );
-    // Reserve the widest speed label so selecting a speed does not move the track.
-    final speedWidth = measure('1.5×') + 35;
-    final toggleWidth = (measure('暂停') + 12).clamp(40.0, double.infinity);
-    final innerWidth = width - 32;
-    final stacked = toggleWidth + 88 + timeWidth + speedWidth > innerWidth;
-    final separateSpeed = stacked && timeWidth + 8 + speedWidth > innerWidth;
-    return (
-      stacked: stacked,
-      separateSpeed: separateSpeed,
-      height: 48.0 * (stacked ? (separateSpeed ? 3 : 2) : 1),
-    );
-  }
-
-  Widget _inlineControlBar(
-    VideoPlayerValue value,
-    Duration position,
-    ({bool stacked, bool separateSpeed, double height}) layout,
-  ) {
-    final toggle = TextButton(
-      onPressed: widget.interactionsEnabled ? _togglePlayback : null,
-      style: TextButton.styleFrom(
-        foregroundColor: Colors.white,
-        minimumSize: const Size(40, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        textStyle: const TextStyle(fontSize: 12),
-      ),
-      child: Text(_playRequested ? '暂停' : '播放'),
-    );
-    final track = Expanded(
-      child: LayoutBuilder(
-        builder: (context, constraints) => GestureDetector(
-          key: const Key('video-progress-touch'),
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: !widget.interactionsEnabled
-              ? null
-              : (_) => _startSeek(),
-          onHorizontalDragUpdate: (details) =>
-              _moveSeek(details, track: true, trackWidth: constraints.maxWidth),
-          onHorizontalDragEnd: (_) => unawaited(_finishSeek()),
-          onHorizontalDragCancel: () => unawaited(_finishSeek(cancel: true)),
-          child: SizedBox(
-            height: 48,
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-              ),
-              child: IgnorePointer(
-                child: Slider(
-                  key: const Key('video-progress'),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  activeColor: const Color(0xffb9cba9),
-                  inactiveColor: Colors.white38,
-                  min: 0,
-                  max: value.duration.inMilliseconds > 0
-                      ? value.duration.inMilliseconds.toDouble()
-                      : 1,
-                  value: position.inMilliseconds.toDouble().clamp(
-                    0,
-                    value.duration.inMilliseconds > 0
-                        ? value.duration.inMilliseconds.toDouble()
-                        : 1,
-                  ),
-                  onChanged: (_) {},
+    final durationMs = value.duration.inMilliseconds;
+    final fraction = durationMs > 0
+        ? (position.inMilliseconds / durationMs).clamp(0.0, 1.0)
+        : 0.0;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final trackHeight = _seeking ? 5.0 : (!_playRequested ? 3.5 : 2.5);
+    final dotSize = _seeking ? 10.0 : (!_playRequested ? 7.0 : 0.0);
+    return [
+      Positioned(
+        left: 12,
+        bottom: 10,
+        child: IgnorePointer(
+          child: PaperAnimatedOpacity(
+            opacity: _controls ? 1 : 0,
+            duration: MediaLayout.motion(context, 160),
+            child: KeyedSubtree(
+              key: const Key('playback-controls'),
+              child: Text(
+                '${timeLabel(position)} / ${timeLabel(value.duration)}',
+                key: const Key('playback-time'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                  shadows: _subtleTextShadows,
                 ),
               ),
             ),
           ),
         ),
       ),
-    );
-    final time = Text(
-      '${timeLabel(position)} / ${timeLabel(value.duration)}',
-      key: const Key('playback-time'),
-      style: const TextStyle(color: Colors.white, fontSize: 12),
-    );
-    final speed = PaperMenuButton<double>(
-      tooltip: '播放速度',
-      enabled: widget.interactionsEnabled,
-      initialValue: value.playbackSpeed,
-      onOpened: () => _hideTimer?.cancel(),
-      onCanceled: _scheduleHide,
-      onSelected: (speed) {
-        widget.onSpeedChanged?.call(speed);
-        _setSpeed(speed);
-        _scheduleHide();
-      },
-      itemBuilder: (_) => [.5, 1.0, 1.5, 2.0]
-          .map((speed) => PopupMenuItem(value: speed, child: Text('$speed×')))
-          .toList(),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 10, right: 4),
-        child: SizedBox(
-          height: 48,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${value.playbackSpeed.toString().replaceFirst(RegExp(r'\.0$'), '')}×',
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.expand_more, size: 17, color: Colors.white),
-            ],
-          ),
-        ),
-      ),
-    );
-    return Positioned(
-      // Keep the speed popup independent of hints appearing above the bar.
-      key: const Key('playback-controls-layer'),
-      left: 10,
-      right: 10,
-      bottom: 12,
-      height: layout.height,
-      child: IgnorePointer(
-        ignoring: !_controls,
-        child: PaperAnimatedOpacity(
-          opacity: _controls ? 1 : 0,
-          duration: MediaLayout.motion(context, 160),
-          child: Container(
-            key: const Key('playback-controls'),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xff0d110e).withValues(alpha: .94),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: layout.stacked
-                ? Column(
-                    children: [
-                      SizedBox(
-                        height: 48,
-                        child: Row(children: [toggle, track]),
-                      ),
-                      if (layout.separateSpeed) ...[
-                        SizedBox(
-                          height: 48,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: time,
-                          ),
-                        ),
-                        SizedBox(
-                          height: 48,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: speed,
-                          ),
-                        ),
-                      ] else
-                        SizedBox(
-                          height: 48,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [time, speed],
-                          ),
-                        ),
-                    ],
+      Positioned(
+        key: const Key('playback-controls-layer'),
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 32,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final dotLeft = dotSize > 0
+                ? (fraction * width - dotSize / 2).clamp(
+                    0.0,
+                    (width - dotSize).clamp(0.0, double.infinity),
                   )
-                : Row(children: [toggle, track, time, speed]),
-          ),
+                : 0.0;
+            return GestureDetector(
+              key: const Key('video-progress-touch'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: !widget.interactionsEnabled
+                  ? null
+                  : (details) =>
+                        unawaited(_tapSeek(details.localPosition.dx, width)),
+              onHorizontalDragStart: !widget.interactionsEnabled
+                  ? null
+                  : (details) => _startSeek(
+                      trackX: details.localPosition.dx,
+                      trackWidth: width,
+                    ),
+              onHorizontalDragUpdate: (details) =>
+                  _moveSeek(details, track: true, trackWidth: width),
+              onHorizontalDragEnd: (_) => unawaited(_finishSeek()),
+              onHorizontalDragCancel: () =>
+                  unawaited(_finishSeek(cancel: true)),
+              child: Semantics(
+                label: '播放进度',
+                value:
+                    '${timeLabel(position)} / ${timeLabel(value.duration)}',
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    key: const Key('video-progress'),
+                    width: width,
+                    height: 12,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: AnimatedContainer(
+                            duration: reduced
+                                ? Duration.zero
+                                : const Duration(milliseconds: 120),
+                            height: trackHeight,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .28),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x66000000),
+                                  blurRadius: 3,
+                                ),
+                              ],
+                            ),
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: fraction,
+                              child: ColoredBox(
+                                color: _seeking
+                                    ? Colors.white
+                                    : const Color(0xffb9cba9),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (dotSize > 0)
+                          Positioned(
+                            left: dotLeft,
+                            bottom: ((trackHeight - dotSize) / 2).clamp(
+                              0.0,
+                              12.0,
+                            ),
+                            child: Container(
+                              width: dotSize,
+                              height: dotSize,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(0x88000000),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
-    );
+    ];
   }
 
   @override
@@ -1321,9 +1444,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
       );
       return LayoutBuilder(
         builder: (context, constraints) {
-          final inlineLayout = widget.inlineControls
-              ? _inlineLayout(v, position, constraints.maxWidth)
-              : (stacked: false, separateSpeed: false, height: 48.0);
+          final deltaSeconds = ((_seekMs - _seekStart) / 1000).round();
           return Semantics(
             label: widget.name,
             value: '${_playRequested ? '正在播放' : '已暂停'}，${v.playbackSpeed}倍速',
@@ -1386,25 +1507,22 @@ class _PlayerSurfaceState extends State<PlayerSurface>
                   ),
                 ),
                 if (widget.inlineControls &&
+                    !widget.fullscreen &&
                     !_playRequested &&
-                    (!_controls ||
-                        constraints.maxHeight - inlineLayout.height - 12 >= 60))
+                    constraints.maxHeight >= 96)
                   Positioned.fill(
-                    bottom:
-                        _controls &&
-                            constraints.maxHeight <
-                                2 * (inlineLayout.height + 42)
-                        ? inlineLayout.height + 12
-                        : 0,
                     child: Center(
                       child: IconButton(
                         key: const Key('inline-play'),
                         tooltip: '播放视频',
                         style: IconButton.styleFrom(
-                          backgroundColor: Paper.background.withValues(
-                            alpha: .94,
+                          backgroundColor: const Color(
+                            0xff141914,
+                          ).withValues(alpha: .58),
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: .22),
                           ),
-                          foregroundColor: Paper.olive,
                           minimumSize: const Size(60, 60),
                           shape: const CircleBorder(),
                         ),
@@ -1414,7 +1532,61 @@ class _PlayerSurfaceState extends State<PlayerSurface>
                         icon: const PaperIcon(
                           PaperGlyph.play,
                           size: 28,
-                          color: Paper.olive,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_seeking)
+                  Positioned(
+                    bottom: constraints.maxHeight < 300 ? 44 : 84,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          key: const Key('seek-preview-pill'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xff141914,
+                            ).withValues(alpha: .76),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: .14),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${timeLabel(position)} / ${timeLabel(v.duration)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              if (deltaSeconds != 0) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${deltaSeconds > 0 ? '+' : ''}${deltaSeconds}s',
+                                  style: const TextStyle(
+                                    color: Color(0xffb9cba9),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1428,7 +1600,7 @@ class _PlayerSurfaceState extends State<PlayerSurface>
                   ),
                 if (_previousSpeed != null || _feedback != null)
                   Positioned(
-                    top: widget.fullscreen ? 60 : 18,
+                    top: widget.fullscreen ? 60 : 62,
                     left: 0,
                     right: 0,
                     child: IgnorePointer(
@@ -1460,32 +1632,35 @@ class _PlayerSurfaceState extends State<PlayerSurface>
                   ),
                 if (widget.onFullscreen != null)
                   Positioned(
-                    right: 12,
-                    bottom: _controls
-                        ? (widget.inlineControls
-                              ? inlineLayout.height + 18
-                              : 66)
-                        : 32,
+                    left: widget.inlineControls ? 12 : null,
+                    right: widget.inlineControls ? null : 12,
+                    bottom: widget.inlineControls
+                        ? (_controls ? 34 : 16)
+                        : (_controls ? 66 : 32),
                     child: FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
-                        backgroundColor:
-                            (widget.inlineControls
-                                    ? Paper.background
-                                    : Paper.of(context).background)
-                                .withValues(alpha: .9),
+                        backgroundColor: widget.inlineControls
+                            ? const Color(0xff141914).withValues(alpha: .54)
+                            : Paper.of(
+                                context,
+                              ).background.withValues(alpha: .9),
                         foregroundColor: widget.inlineControls
-                            ? Paper.olive
+                            ? Colors.white.withValues(alpha: .92)
                             : Paper.of(context).ink,
-                        shape: widget.inlineControls
-                            ? RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(7),
+                        side: widget.inlineControls
+                            ? BorderSide(
+                                color: Colors.white.withValues(alpha: .16),
                               )
-                            : const StadiumBorder(),
-                        minimumSize: const Size(74, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                            : null,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(74, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        textStyle: const TextStyle(fontSize: 12),
                       ),
-                      onPressed: widget.onFullscreen,
-                      icon: const Icon(Icons.fullscreen, size: 19),
+                      onPressed: widget.interactionsEnabled
+                          ? widget.onFullscreen
+                          : null,
+                      icon: const Icon(Icons.fullscreen, size: 17),
                       label: Text(widget.inlineControls ? '横向全屏' : '横屏'),
                     ),
                   ),
@@ -1522,8 +1697,8 @@ class _PlayerSurfaceState extends State<PlayerSurface>
                       ),
                     ),
                   ),
-                if (widget.inlineControls)
-                  _inlineControlBar(v, position, inlineLayout)
+                if (widget.inlineControls && !widget.fullscreen)
+                  ..._inlineMinimalProgress(v, position)
                 else
                   Positioned(
                     key: const Key('playback-controls-layer'),

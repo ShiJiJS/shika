@@ -355,19 +355,24 @@ void main() {
         find.byKey(const Key('inline-play')).hitTestable(),
         findsOneWidget,
       );
-      expect(find.byTooltip('播放速度').hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('playback-time')), findsOneWidget);
       final track = find.byKey(const Key('video-progress-touch'));
+      expect(track.hitTestable(), findsOneWidget);
       await t.drag(track, Offset(t.getSize(track).width / 4, 0));
       await t.pump();
       expect(controller.value.position.inSeconds, inInclusiveRange(20, 25));
       expect(controller.value.isPlaying, isFalse);
       expect(requested, isFalse);
-      await t.tap(find.byTooltip('播放速度'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('1.5×'));
-      await t.pumpAndSettle();
-      expect(controller.value.playbackSpeed, 1.5);
+      await t.tapAt(
+        Offset(
+          t.getTopLeft(track).dx + t.getSize(track).width * .2,
+          t.getCenter(track).dy,
+        ),
+      );
+      await t.pump();
+      expect(controller.value.position.inSeconds, inInclusiveRange(5, 7));
       expect(controller.value.isPlaying, isFalse);
+      expect(requested, isFalse);
       await t.pumpWidget(const SizedBox());
       await controller.dispose();
     },
