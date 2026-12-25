@@ -15,6 +15,7 @@ import '../../ui/sheets.dart';
 import '../preview/video_preview_route.dart';
 import 'browse_context.dart';
 import 'catalog_selection.dart';
+import 'inbox_promote_sheet.dart';
 import 'library_query_controller.dart';
 
 /// One source owns its query, selection, list window and return location.
@@ -374,6 +375,9 @@ class VideoCatalogPageState extends State<VideoCatalogPage> {
     if (mounted && widget.active) await load(restore: true);
   }
 
+  bool get canPromote =>
+      entry.zone == LibraryZone.inbox && repo.capabilities.inboxPromote;
+
   Future<void> actions(LibraryVideo video) async {
     if (busy || viewing || selecting) return;
     final action = await paperSheet<String>(
@@ -391,6 +395,13 @@ class VideoCatalogPageState extends State<VideoCatalogPage> {
             trailing: const Icon(Icons.sell_outlined),
             onTap: () => Navigator.pop(context, 'tags'),
           ),
+          if (canPromote)
+            ListTile(
+              key: const Key('video-action-promote'),
+              title: const Text('移入主库'),
+              trailing: const Icon(Icons.drive_file_move_outlined),
+              onTap: () => Navigator.pop(context, 'promote'),
+            ),
           ListTile(
             title: const Text('视频详情'),
             trailing: const Icon(Icons.info_outline),
@@ -413,6 +424,8 @@ class VideoCatalogPageState extends State<VideoCatalogPage> {
         await open(anchor: video.id, quick: true);
       case 'tags':
         await editTags({video.id});
+      case 'promote':
+        await promoteVideos({video.id});
       case 'details':
         await paperSheet<void>(
           context,
@@ -430,6 +443,67 @@ class VideoCatalogPageState extends State<VideoCatalogPage> {
         );
       case 'trash':
         await removeVideos({video.id});
+    }
+  }
+
+  Future<void> promoteVideos(Set<String> ids) async {
+    if (!canPromote ||
+        busy ||
+        ids.isEmpty ||
+        ids.length > 1000 ||
+        repo.backupRestorePending) {
+      return;
+    }
+    final connection = repo.connectionIdentity;
+    final targets = Set<String>.of(ids);
+    final samples = data.items
+        .where((v) => targets.contains(v.id))
+        .map((v) => v.path)
+        .take(5)
+        .toList();
+    final saved = position();
+    final task = await paperSheet<InboxPromoteTask?>(
+      context,
+      InboxPromoteSheet(
+        repository: repo,
+        kind: MediaKind.video,
+        ids: targets,
+        samplePaths: samples,
+        count: targets.length,
+      ),
+    );
+    if (task == null ||
+        !mounted ||
+        !identical(connection, repo.connectionIdentity)) {
+      return;
+    }
+    final moved = task.items
+        .where((item) => item.succeeded)
+        .map((item) => item.id)
+        .toSet();
+    selected.removeAll(moved.isEmpty ? targets : moved);
+    if (!task.hasIssues && selecting) {
+      selecting = false;
+      selection.cancel(clear: true);
+      widget.onSelectionChanged?.call();
+    } else {
+      selection.cancel();
+    }
+    if (!task.hasIssues) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        PaperSnackBar(
+          context: context,
+          content: Text('已移入主库（${task.succeeded} 个视频）'),
+          duration: const Duration(seconds: 2),
+          persist: false,
+        ),
+      );
+    }
+    if (widget.active && identical(connection, repo.connectionIdentity)) {
+      pendingReturn = saved.context;
+      returnIds = saved.ids;
+      await load(restore: true);
+      unawaited(repo.refreshCatalogCounts());
     }
   }
 
@@ -1030,9 +1104,17 @@ class VideoCatalogPageState extends State<VideoCatalogPage> {
           if (selecting)
             MediaSelectionActions(
               kind: 'video',
+              canPromote: canPromote,
               addTags: selected.isEmpty || selection.loading || busy
                   ? null
                   : () => editTags({...selected}, appendOnly: true),
+              promote:
+                  selected.isEmpty ||
+                      selected.length > 1000 ||
+                      selection.loading ||
+                      busy
+                  ? null
+                  : () => promoteVideos({...selected}),
               trash:
                   selected.isEmpty ||
                       selected.length > 1000 ||

@@ -13,6 +13,7 @@ import '../packs/pack_reader_page.dart';
 import '../packs/pack_file_action.dart';
 import 'browse_context.dart';
 import 'catalog_selection.dart';
+import 'inbox_promote_sheet.dart';
 import 'pack_query_controller.dart';
 
 class PackCover extends StatefulWidget {
@@ -827,6 +828,9 @@ class PackCatalogPageState extends State<PackCatalogPage> {
     }
   }
 
+  bool get canPromote =>
+      entry.zone == LibraryZone.inbox && repo.capabilities.inboxPromote;
+
   Future<void> actions(LibraryPack pack) async {
     if (_detailsOpen || busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -858,6 +862,14 @@ class PackCatalogPageState extends State<PackCatalogPage> {
               trailing: const Icon(Icons.sell_outlined),
               onTap: () => Navigator.pop(context, 'tags'),
             ),
+            if (canPromote)
+              ListTile(
+                key: const Key('pack-action-promote'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('移入主库'),
+                trailing: const Icon(Icons.drive_file_move_outlined),
+                onTap: () => Navigator.pop(context, 'promote'),
+              ),
             if (repo.capabilities.packLogicalTrash)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -895,7 +907,77 @@ class PackCatalogPageState extends State<PackCatalogPage> {
     if (action == 'tags') {
       await tags({pack.id}, initial: pack.tags, initialNames: pack.tagNames);
     }
+    if (action == 'promote') await promotePacks({pack.id});
     if (action == 'trash') await remove(pack);
+  }
+
+  Future<void> promotePacks(Set<String> ids) async {
+    if (!canPromote ||
+        _detailsOpen ||
+        busy ||
+        ids.isEmpty ||
+        ids.length > 1000 ||
+        selection.loading ||
+        repo.backupRestorePending) {
+      return;
+    }
+    final connection = repo.connectionIdentity;
+    final targets = Set<String>.of(ids);
+    final samples = data.items
+        .where((p) => targets.contains(p.id))
+        .map((p) => p.path)
+        .take(5)
+        .toList();
+    FocusManager.instance.primaryFocus?.unfocus();
+    remember();
+    _detailsOpen = true;
+    InboxPromoteTask? task;
+    try {
+      task = await paperSheet<InboxPromoteTask?>(
+        context,
+        InboxPromoteSheet(
+          repository: repo,
+          kind: MediaKind.pack,
+          ids: targets,
+          samplePaths: samples,
+          count: targets.length,
+        ),
+      );
+    } finally {
+      _detailsOpen = false;
+    }
+    if (task == null ||
+        !mounted ||
+        !identical(connection, repo.connectionIdentity)) {
+      return;
+    }
+    final moved = task.items
+        .where((item) => item.succeeded)
+        .map((item) => item.id)
+        .toSet();
+    selected.removeAll(moved.isEmpty ? targets : moved);
+    if (!task.hasIssues && selecting) {
+      selecting = false;
+      selection.cancel(clear: true);
+      widget.onSelectionChanged?.call();
+    } else {
+      selection.cancel();
+    }
+    repo.packFilesChanged();
+    if (!task.hasIssues) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        PaperSnackBar(
+          context: context,
+          content: Text('已移入主库（${task.succeeded} 个图包）'),
+          duration: const Duration(seconds: 2),
+          persist: false,
+        ),
+      );
+    }
+    if (widget.active && identical(connection, repo.connectionIdentity)) {
+      await load(restore: initialized);
+      unawaited(repo.refreshCatalogCounts());
+    }
   }
 
   Future<void> remove(LibraryPack pack) => removePacks(
@@ -1611,9 +1693,18 @@ class PackCatalogPageState extends State<PackCatalogPage> {
             MediaSelectionActions(
               kind: 'pack',
               canTrash: repo.capabilities.packLogicalTrash,
+              canPromote: canPromote,
               addTags: selected.isEmpty || selection.loading || busy
                   ? null
                   : () => tags({...selected}, appendOnly: true),
+              promote:
+                  selected.isEmpty ||
+                      selected.length > 1000 ||
+                      selection.loading ||
+                      busy ||
+                      _detailsOpen
+                  ? null
+                  : () => promotePacks({...selected}),
               trash:
                   selected.isEmpty ||
                       selected.length > 1000 ||

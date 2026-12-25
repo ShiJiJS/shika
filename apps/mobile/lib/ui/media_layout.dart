@@ -507,10 +507,12 @@ class MediaSelectionActions extends StatelessWidget {
     required this.addTags,
     required this.trash,
     this.canTrash = true,
+    this.canPromote = false,
+    this.promote,
   });
   final String kind;
-  final VoidCallback? addTags, trash;
-  final bool canTrash;
+  final VoidCallback? addTags, trash, promote;
+  final bool canTrash, canPromote;
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -530,6 +532,27 @@ class MediaSelectionActions extends StatelessWidget {
               label: const Text('添加标签', textAlign: TextAlign.center),
             ),
           ),
+          if (canPromote) ...[
+            SizedBox(
+              width: 1,
+              height: 20,
+              child: ColoredBox(color: Paper.of(context).line),
+            ),
+            Expanded(
+              child: TextButton.icon(
+                key: ValueKey('$kind-promote-selected'),
+                onPressed: promote,
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+                label: const Text(
+                  '移入主库',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
           if (canTrash) ...[
             SizedBox(
               width: 1,

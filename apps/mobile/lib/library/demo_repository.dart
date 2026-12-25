@@ -76,6 +76,7 @@ class DemoLibraryRepository extends LibraryRepository implements DemoControls {
   LibrarySnapshot _state = demoSeed();
   Future<void> _queue = Future.value();
   int _scanRetries = 0;
+  final Map<String, InboxPromoteTask> _promoteReceipts = {};
   @override
   LibrarySnapshot get snapshot => _state;
   @override
@@ -814,6 +815,187 @@ class DemoLibraryRepository extends LibraryRepository implements DemoControls {
   @override
   Future<BackupPreview> inspectBackupFile(String text) async =>
       inspectBackup(text);
+  @override
+  Future<InboxPromoteTask> submitInboxPromote({
+    required MediaKind kind,
+    Set<String>? ids,
+    String? folderPath,
+    required String targetRootId,
+    bool preserveSubpath = true,
+    String? targetSubpath,
+    required String requestId,
+  }) async {
+    if (!capabilities.inboxPromote) {
+      throw const LibraryFailure('当前服务尚不支持移入主库，请升级服务端');
+    }
+    final existing = _promoteReceipts[requestId];
+    if (existing != null) return existing;
+    final targetRoot = _state.roots
+        .where((r) => r.id == targetRootId)
+        .firstOrNull;
+    if (targetRoot == null ||
+        targetRoot.zone != LibraryZone.library ||
+        targetRoot.kind != kind ||
+        !targetRoot.enabled ||
+        !targetRoot.available) {
+      throw const LibraryFailure('目标主库目录未启用或暂不可用');
+    }
+    final hasIds = ids != null && ids.isNotEmpty;
+    final hasFolder = folderPath != null && folderPath.trim().isNotEmpty;
+    if (hasIds == hasFolder) {
+      throw const LibraryFailure('请选择要移入主库的内容或目录');
+    }
+    final trimmedSubpath = targetSubpath?.trim();
+    final subpath = trimmedSubpath == null || trimmedSubpath.isEmpty
+        ? null
+        : trimmedSubpath;
+    final items = <InboxPromoteItem>[];
+    if (kind == MediaKind.pack) {
+      final packIds = ids?.toList() ?? const <String>[];
+      for (final id in packIds) {
+        final dest = subpath == null
+            ? '${targetRoot.path}/$id'
+            : '${targetRoot.path}/$subpath';
+        items.add(
+          InboxPromoteItem(
+            id: id,
+            name: id,
+            sourcePath: '/inbox/$id',
+            destinationPath: dest,
+            outcome: 'succeeded',
+          ),
+        );
+      }
+      final task = InboxPromoteTask(
+        id: 'task-$requestId',
+        kind: 'inbox_promote_packs',
+        status: 'completed',
+        phase: 'completed',
+        targetRootId: targetRootId,
+        total: items.length,
+        processed: items.length,
+        succeeded: items.length,
+        failed: 0,
+        conflicts: 0,
+        items: items,
+      );
+      _promoteReceipts[requestId] = task;
+      return task;
+    }
+
+    var succeeded = 0, failed = 0, conflicts = 0;
+    await _commit((s) {
+      final rootById = {for (final r in s.roots) r.id: r};
+      final targetIds = hasIds
+          ? ids
+          : s.videos
+                .where((v) {
+                  final srcRoot = rootById[v.rootId];
+                  return v.status == VideoStatus.available &&
+                      srcRoot?.zone == LibraryZone.inbox &&
+                      under(v.path, folderPath!.trim());
+                })
+                .map((v) => v.id)
+                .toSet();
+      final occupied = s.videos
+          .where((v) => v.status == VideoStatus.available)
+          .map((v) => v.path)
+          .toSet();
+      final nextVideos = <LibraryVideo>[];
+      for (final video in s.videos) {
+        if (!targetIds.contains(video.id)) {
+          nextVideos.add(video);
+          continue;
+        }
+        final srcRoot = rootById[video.rootId];
+        if (srcRoot == null || srcRoot.zone != LibraryZone.inbox) {
+          failed++;
+          items.add(
+            InboxPromoteItem(
+              id: video.id,
+              name: video.name,
+              sourcePath: video.path,
+              destinationPath: video.path,
+              outcome: 'failed',
+              error: 'invalid_source_zone',
+            ),
+          );
+          nextVideos.add(video);
+          continue;
+        }
+        final name = basename(video.path);
+        final String dest;
+        if (subpath != null) {
+          dest = '${targetRoot.path}/$subpath/$name';
+        } else if (preserveSubpath && under(video.path, srcRoot.path)) {
+          final rel = video.path.substring(srcRoot.path.length);
+          dest = '${targetRoot.path}$rel';
+        } else {
+          dest = '${targetRoot.path}/$name';
+        }
+        if (dest != video.path && occupied.contains(dest)) {
+          conflicts++;
+          failed++;
+          items.add(
+            InboxPromoteItem(
+              id: video.id,
+              name: video.name,
+              sourcePath: video.path,
+              destinationPath: dest,
+              outcome: 'conflict',
+              error: 'destination_exists',
+            ),
+          );
+          nextVideos.add(video);
+          continue;
+        }
+        occupied.remove(video.path);
+        occupied.add(dest);
+        succeeded++;
+        items.add(
+          InboxPromoteItem(
+            id: video.id,
+            name: video.name,
+            sourcePath: video.path,
+            destinationPath: dest,
+            outcome: 'succeeded',
+          ),
+        );
+        nextVideos.add(video.copy(rootId: targetRoot.id, path: dest));
+      }
+      return s.copy(videos: nextVideos);
+    });
+    final task = InboxPromoteTask(
+      id: 'task-$requestId',
+      kind: 'inbox_promote_videos',
+      status: items.isNotEmpty && succeeded == 0 ? 'failed' : 'completed',
+      phase: 'completed',
+      targetRootId: targetRootId,
+      total: items.length,
+      processed: items.length,
+      succeeded: succeeded,
+      failed: failed,
+      conflicts: conflicts,
+      error: items.isNotEmpty && succeeded == 0
+          ? (conflicts == items.length
+                ? 'destination_exists'
+                : 'promote_failed')
+          : null,
+      items: items,
+    );
+    _promoteReceipts[requestId] = task;
+    return task;
+  }
+
+  @override
+  Future<InboxPromoteTask> readInboxPromote(String requestId) async {
+    final task = _promoteReceipts[requestId];
+    if (task == null) {
+      throw const LibraryFailure('未找到该移入主库请求记录');
+    }
+    return task;
+  }
+
   @override
   Future<void> restoreBackup(
     String text,

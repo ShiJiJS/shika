@@ -249,13 +249,14 @@ class LibraryVideo {
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   LibraryVideo copy({
     String? path,
+    String? rootId,
     Set<String>? tags,
     VideoStatus? status,
     String? originalPath,
   }) => LibraryVideo(
     id: id,
     path: path ?? this.path,
-    rootId: rootId,
+    rootId: rootId ?? this.rootId,
     portrait: portrait,
     source: source,
     poster: poster,
@@ -996,4 +997,95 @@ class LibraryPreparation {
         return '$label ${entry.value} 个';
       })
       .join(' · ');
+}
+
+class InboxPromoteItem {
+  const InboxPromoteItem({
+    required this.id,
+    required this.name,
+    required this.sourcePath,
+    required this.destinationPath,
+    required this.outcome,
+    this.error,
+  });
+
+  factory InboxPromoteItem.fromJson(Map<String, dynamic> json) =>
+      InboxPromoteItem(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        sourcePath: json['source_path'] as String? ?? '',
+        destinationPath: json['destination_path'] as String? ?? '',
+        outcome: json['outcome'] as String? ?? 'pending',
+        error: json['error'] as String?,
+      );
+
+  final String id;
+  final String name;
+  final String sourcePath;
+  final String destinationPath;
+  final String outcome;
+  final String? error;
+
+  bool get succeeded => outcome == 'succeeded';
+  bool get conflicted => outcome == 'conflict';
+}
+
+class InboxPromoteTask {
+  const InboxPromoteTask({
+    required this.id,
+    required this.kind,
+    required this.status,
+    required this.phase,
+    required this.total,
+    required this.processed,
+    required this.succeeded,
+    required this.failed,
+    required this.conflicts,
+    this.targetRootId,
+    this.error,
+    this.items = const [],
+  });
+
+  factory InboxPromoteTask.fromJson(Map<String, dynamic> json) =>
+      InboxPromoteTask(
+        id: json['id'] as String? ?? '',
+        kind: json['kind'] as String? ?? '',
+        status: json['status'] as String? ?? 'queued',
+        phase: json['phase'] as String? ?? 'queued',
+        targetRootId: json['target_root_id'] as String?,
+        total: (json['total'] as num?)?.toInt() ?? 0,
+        processed: (json['processed'] as num?)?.toInt() ?? 0,
+        succeeded: (json['succeeded'] as num?)?.toInt() ?? 0,
+        failed: (json['failed'] as num?)?.toInt() ?? 0,
+        conflicts: (json['conflicts'] as num?)?.toInt() ?? 0,
+        error: json['error'] as String?,
+        items: (json['items'] as List? ?? const [])
+            .whereType<Map>()
+            .map(
+              (item) =>
+                  InboxPromoteItem.fromJson(Map<String, dynamic>.from(item)),
+            )
+            .toList(),
+      );
+
+  final String id;
+  final String kind;
+  final String status;
+  final String phase;
+  final String? targetRootId;
+  final int total;
+  final int processed;
+  final int succeeded;
+  final int failed;
+  final int conflicts;
+  final String? error;
+  final List<InboxPromoteItem> items;
+
+  bool get active => status == 'queued' || status == 'running';
+  bool get done => !active;
+  bool get hasIssues =>
+      failed > 0 ||
+      conflicts > 0 ||
+      status == 'failed' ||
+      status == 'interrupted';
 }

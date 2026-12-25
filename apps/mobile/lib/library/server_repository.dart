@@ -3077,6 +3077,71 @@ class ServerLibraryRepository extends LibraryRepository
       backupAction((client) => client.reconcile());
 
   @override
+  Future<InboxPromoteTask> submitInboxPromote({
+    required MediaKind kind,
+    Set<String>? ids,
+    String? folderPath,
+    required String targetRootId,
+    bool preserveSubpath = true,
+    String? targetSubpath,
+    required String requestId,
+  }) async {
+    if (!capabilities.inboxPromote) {
+      throw const LibraryFailure('当前服务尚不支持移入主库，请升级服务端');
+    }
+    final hasIds = ids != null && ids.isNotEmpty;
+    final hasFolder = folderPath != null && folderPath.trim().isNotEmpty;
+    if (hasIds == hasFolder) {
+      throw const LibraryFailure('请选择要移入主库的内容或目录');
+    }
+    final target = api, generation = _generation;
+    String? directory;
+    if (hasFolder) {
+      final path = folderPath.trim();
+      directory = kind == MediaKind.pack
+          ? await _packDirectoryId(path, target, RequestScope())
+          : await directoryId(path);
+      _packCurrent(target, generation);
+    }
+    final trimmedSubpath = targetSubpath?.trim();
+    final body = <String, dynamic>{
+      'request_id': requestId,
+      'target_root_id': targetRootId,
+      'preserve_subpath': preserveSubpath,
+      if (hasIds)
+        (kind == MediaKind.pack ? 'pack_ids' : 'video_ids'): ids.toList(),
+      'directory_id': ?directory,
+      if (trimmedSubpath != null && trimmedSubpath.isNotEmpty)
+        'target_subpath': trimmedSubpath,
+    };
+    final data = await call(
+      'POST',
+      kind == MediaKind.pack
+          ? '/api/v1/inbox/promote-packs'
+          : '/api/v1/inbox/promote-videos',
+      using: target,
+      body: body,
+    );
+    _packCurrent(target, generation);
+    return InboxPromoteTask.fromJson(data);
+  }
+
+  @override
+  Future<InboxPromoteTask> readInboxPromote(String requestId) async {
+    if (!capabilities.inboxPromote) {
+      throw const LibraryFailure('当前服务尚不支持移入主库，请升级服务端');
+    }
+    final target = api, generation = _generation;
+    final data = await call(
+      'GET',
+      '/api/v1/inbox/promote-requests/${Uri.encodeComponent(requestId)}',
+      using: target,
+    );
+    _packCurrent(target, generation);
+    return InboxPromoteTask.fromJson(data);
+  }
+
+  @override
   void dispose() {
     _disposed = true;
     _connectionAttempt?.close();

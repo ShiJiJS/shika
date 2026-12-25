@@ -344,6 +344,17 @@ abstract class LibraryRepository extends ChangeNotifier {
   Future<List<String>> restoreVideos(Set<String> ids);
   Future<void> permanentlyDelete(Set<String> ids);
   Future<void> saveRoot(MediaRoot root);
+  Future<InboxPromoteTask> submitInboxPromote({
+    required MediaKind kind,
+    Set<String>? ids,
+    String? folderPath,
+    required String targetRootId,
+    bool preserveSubpath = true,
+    String? targetSubpath,
+    required String requestId,
+  }) => Future.error(const LibraryFailure('当前服务尚不支持移入主库，请升级服务端'));
+  Future<InboxPromoteTask> readInboxPromote(String requestId) =>
+      Future.error(const LibraryFailure('当前服务尚不支持移入主库，请升级服务端'));
   Future<void> refresh();
   Future<String> exportBackupFile();
   Future<BackupPreview> inspectBackupFile(String text);
