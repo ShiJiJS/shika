@@ -17,7 +17,7 @@ class Tags:
     def list(self, search="", offset=0, limit=200, zone="library"):
         with self.db.read() as session:
             criteria = Tag.name.contains(search, autoescape=True)
-            total = session.scalar(select(func.count()).select_from(Tag).where(criteria))
+            hide_empty = zone == "inbox" and not search
             conditions = [
                 Video.status == "available",
                 Video.error.is_(None),
@@ -28,17 +28,21 @@ class Tags:
             if zone is not None:
                 conditions.append(Root.zone == zone)
             count = func.count(case((and_(*conditions), Video.id)))
-            query = (
-                select(Tag, count)
+            grouped = (
+                select(Tag, count.label("video_count"))
                 .outerjoin(VideoTag, VideoTag.tag_id == Tag.id)
                 .outerjoin(Video, Video.id == VideoTag.video_id)
                 .outerjoin(Root, Root.id == Video.root_id)
                 .where(criteria)
                 .group_by(Tag.id)
-                .order_by(Tag.name, Tag.id)
-                .offset(offset)
-                .limit(limit)
             )
+            if hide_empty:
+                grouped = grouped.having(count > 0)
+                total = session.scalar(select(func.count()).select_from(grouped.subquery()))
+                query = grouped.order_by(count.desc(), Tag.name, Tag.id).offset(offset).limit(limit)
+            else:
+                total = session.scalar(select(func.count()).select_from(Tag).where(criteria))
+                query = grouped.order_by(Tag.name, Tag.id).offset(offset).limit(limit)
             return {
                 "items": [
                     {**self.json(tag), "video_count": count}

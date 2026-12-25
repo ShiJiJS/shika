@@ -117,8 +117,12 @@ def test_promote_videos_preserves_subpath_tags_stream_and_receipt(library, sampl
     assert [v["id"] for v in lib_items] == [video["id"]]
     assert lib_items[0]["tag_ids"] == [label["id"]]
     assert client.get("/api/v1/tags").json()["items"][0]["video_count"] == 1
+    assert client.get("/api/v1/tags", params={"zone": "inbox"}).json()["items"] == []
     assert (
-        client.get("/api/v1/tags", params={"zone": "inbox"}).json()["items"][0]["video_count"] == 0
+        client.get("/api/v1/tags", params={"zone": "inbox", "search": "已筛视频"}).json()["items"][
+            0
+        ]["video_count"]
+        == 0
     )
     assert client.head(f"/api/v1/videos/{video['id']}/stream").status_code == 200
 
@@ -303,8 +307,11 @@ def test_promote_packs_preserves_tags_progress_prefs_and_conflict(library):
     assert moved["root_id"] == lib_p["id"]
     assert moved["tag_ids"] == [label["id"]]
     assert client.get("/api/v1/pack-tags").json()["items"][0]["pack_count"] == 1
+    assert client.get("/api/v1/pack-tags", params={"zone": "inbox"}).json()["items"] == []
     assert (
-        client.get("/api/v1/pack-tags", params={"zone": "inbox"}).json()["items"][0]["pack_count"]
+        client.get("/api/v1/pack-tags", params={"zone": "inbox", "search": "图包保留标签"}).json()[
+            "items"
+        ][0]["pack_count"]
         == 0
     )
     pages_after = client.get(

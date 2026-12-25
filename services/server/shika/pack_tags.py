@@ -34,6 +34,7 @@ class PackTags:
         with self.db.read() as session:
             session.connection().exec_driver_sql("BEGIN")
             criteria = PackTag.name.contains(search, autoescape=True)
+            hide_empty = zone == "inbox" and not search
             conditions = [
                 ImagePack.status == "available",
                 ImagePack.error.is_(None),
@@ -53,23 +54,31 @@ class PackTags:
             if zone is not None:
                 conditions.append(Root.zone == zone)
             count = func.count(case((and_(*conditions), ImagePack.id)))
-            statement = (
-                select(PackTag, count)
+            grouped = (
+                select(PackTag, count.label("pack_count"))
                 .outerjoin(PackTagLink, PackTagLink.tag_id == PackTag.id)
                 .outerjoin(ImagePack, ImagePack.id == PackTagLink.pack_id)
                 .outerjoin(Root, Root.id == ImagePack.root_id)
                 .where(criteria)
                 .group_by(PackTag.id)
-                .order_by(PackTag.name, PackTag.id)
-                .offset(offset)
-                .limit(limit)
             )
+            if hide_empty:
+                grouped = grouped.having(count > 0)
+                total = session.scalar(select(func.count()).select_from(grouped.subquery()))
+                statement = (
+                    grouped.order_by(count.desc(), PackTag.name, PackTag.id)
+                    .offset(offset)
+                    .limit(limit)
+                )
+            else:
+                total = session.scalar(select(func.count()).select_from(PackTag).where(criteria))
+                statement = grouped.order_by(PackTag.name, PackTag.id).offset(offset).limit(limit)
             return {
                 "items": [
-                    {**self.json(tag), "pack_count": total}
-                    for tag, total in session.execute(statement)
+                    {**self.json(tag), "pack_count": count_value}
+                    for tag, count_value in session.execute(statement)
                 ],
-                "total": session.scalar(select(func.count()).select_from(PackTag).where(criteria)),
+                "total": total,
                 "offset": offset,
                 "limit": limit,
             }

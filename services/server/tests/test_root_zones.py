@@ -178,15 +178,36 @@ def test_root_zones_isolation_tags_sessions_recent_and_trash(library, samples):
     assert lib_state["zones"]["inbox"]["media"]["video"]["indexed"] == 2
 
     # Shared tag vocabulary with per-zone counts (creating new tags from inbox works too).
+    # Inbox browsing hides 0-count tags, while search still surfaces shared tags.
+    lib_only_vtag = tag(client, "主库专用视频标签", "vtag-lib-only")
+    assign(client, [lib_videos[0]["id"]], [lib_only_vtag["id"]], request_id="assign-lib-v")
     new_vtag = tag(client, "待筛新标签", "vtag-inbox")
     assign(client, [inbox_videos[0]["id"]], [new_vtag["id"]], request_id="assign-inbox-v")
     lib_tags = {t["id"]: t for t in client.get("/api/v1/tags").json()["items"]}
-    inbox_tags = {
-        t["id"]: t for t in client.get("/api/v1/tags", params={"zone": "inbox"}).json()["items"]
-    }
+    inbox_tags_resp = client.get("/api/v1/tags", params={"zone": "inbox"}).json()
+    inbox_tags = {t["id"]: t for t in inbox_tags_resp["items"]}
     assert lib_tags[new_vtag["id"]]["video_count"] == 0
     assert inbox_tags[new_vtag["id"]]["video_count"] == 1
+    assert lib_only_vtag["id"] not in inbox_tags
+    assert inbox_tags_resp["total"] == 1
+    inbox_searched = client.get(
+        "/api/v1/tags", params={"zone": "inbox", "search": "主库专用"}
+    ).json()
+    assert [t["id"] for t in inbox_searched["items"]] == [lib_only_vtag["id"]]
 
+    lib_only_ptag = pack_tag(client, "主库专用图包标签", "ptag-lib-only")
+    assert (
+        client.patch(
+            "/api/v1/pack-tag-links",
+            json={
+                "pack_ids": [lib_packs[0]["id"]],
+                "tag_ids": [lib_only_ptag["id"]],
+                "mode": "add",
+                "request_id": "assign-lib-p",
+            },
+        ).status_code
+        == 200
+    )
     new_ptag = pack_tag(client, "待筛图包标签", "ptag-inbox")
     assert (
         client.patch(
@@ -201,12 +222,16 @@ def test_root_zones_isolation_tags_sessions_recent_and_trash(library, samples):
         == 200
     )
     lib_ptags = {t["id"]: t for t in client.get("/api/v1/pack-tags").json()["items"]}
-    inbox_ptags = {
-        t["id"]: t
-        for t in client.get("/api/v1/pack-tags", params={"zone": "inbox"}).json()["items"]
-    }
+    inbox_ptags_resp = client.get("/api/v1/pack-tags", params={"zone": "inbox"}).json()
+    inbox_ptags = {t["id"]: t for t in inbox_ptags_resp["items"]}
     assert lib_ptags[new_ptag["id"]]["pack_count"] == 0
     assert inbox_ptags[new_ptag["id"]]["pack_count"] == 1
+    assert lib_only_ptag["id"] not in inbox_ptags
+    assert inbox_ptags_resp["total"] == 1
+    inbox_psearched = client.get(
+        "/api/v1/pack-tags", params={"zone": "inbox", "search": "主库专用"}
+    ).json()
+    assert [t["id"] for t in inbox_psearched["items"]] == [lib_only_ptag["id"]]
 
     # Playback rounds (fixed & legacy) and pack reading sessions stay isolated by zone.
     lib_round = _create_round(client, request_id="r-lib-fixed")
