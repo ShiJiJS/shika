@@ -86,6 +86,7 @@ def router(auth_required):
         source: Literal["library", "tags", "recent"] = "library",
         status: Literal["available", "missing", "trash", "unreadable"] = "available",
         anchor_ids: Annotated[list[str] | None, Query(max_length=16)] = None,
+        zone: Literal["library", "inbox"] = "library",
     ):
         return request.app.state.packs.list(
             offset=offset,
@@ -98,6 +99,7 @@ def router(auth_required):
             source=source,
             status=status,
             anchor_ids=anchor_ids or (),
+            zone=zone,
         )
 
     @api.get("/packs/selection")
@@ -109,6 +111,7 @@ def router(auth_required):
         read_state: Literal["all", "unread", "reading", "completed"] = "all",
         sort: Literal["name", "title", "newest", "recent"] = "name",
         source: Literal["library", "tags", "recent"] = "library",
+        zone: Literal["library", "inbox"] = "library",
     ):
         return request.app.state.packs.selection(
             directory_id=directory_id,
@@ -117,6 +120,7 @@ def router(auth_required):
             read_state=read_state,
             sort=sort,
             source=source,
+            zone=zone,
         )
 
     @api.get("/packs/{pack_id}", response_model=PackSummary)

@@ -20,6 +20,7 @@ from .backup_format import TABLES as LEGACY_TABLES
 from .backup_format import decode as decode_v1
 from .backup_v2_schema import (
     SCHEMA,
+    SUPPORTED_SCHEMAS,
     TABLE_MAP,
     TABLES,
     finite,
@@ -381,6 +382,7 @@ def inspect_v2(source, destination, *, maximum_bytes, check=None):
         )
         digest, file_digest, byte_count = hashlib.sha256(), hashlib.sha256(), 0
         graph_count, current, counts, completed = 0, None, None, False
+        archive_schema = SCHEMA
         with open_regular(Path(source)) as fd:
             before = signature(os.fstat(fd))
             if before[2] > maximum_bytes:
@@ -407,11 +409,12 @@ def inspect_v2(source, destination, *, maximum_bytes, check=None):
                             or value["format"] != FORMAT
                             or type(value["version"]) is not int
                             or value["version"] != VERSION
-                            or value["schema"] != SCHEMA
+                            or value["schema"] not in SUPPORTED_SCHEMAS
                         ):
                             raise LibraryError(
                                 "backup_version_unsupported", "备份类型或版本不兼容", 422
                             )
+                        archive_schema = value["schema"]
                         if not finite(value["created_at"]):
                             invalid()
                         created_at = value["created_at"]
@@ -464,8 +467,16 @@ def inspect_v2(source, destination, *, maximum_bytes, check=None):
                         _same_keys(value, ("record", "table", "value"))
                         if current is None:
                             invalid()
-                        validate_row(value["table"], value["value"])
-                        connection.execute(TABLE_MAP[value["table"]].insert(), value["value"])
+                        row_value = value["value"]
+                        if (
+                            archive_schema == "0013"
+                            and value["table"] == "roots"
+                            and isinstance(row_value, dict)
+                            and "zone" not in row_value
+                        ):
+                            row_value = {**row_value, "zone": "library"}
+                        validate_row(value["table"], row_value)
+                        connection.execute(TABLE_MAP[value["table"]].insert(), row_value)
                         counts[value["table"]] += 1
                     elif record == "graph_end":
                         _same_keys(value, ("record", "counts"))
@@ -514,7 +525,7 @@ def inspect_v2(source, destination, *, maximum_bytes, check=None):
             invalid("备份未完整写入")
         details = {
             "version": VERSION,
-            "schema": SCHEMA,
+            "schema": archive_schema,
             "bytes": byte_count,
             "checksum": digest.hexdigest(),
             "file_sha256": file_digest.hexdigest(),

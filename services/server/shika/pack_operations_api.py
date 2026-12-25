@@ -74,8 +74,12 @@ def router(auth_required):
         )
 
     @api.get("/pack-trash/selection")
-    def select_trash(request: Request, search: str = Query(default="", max_length=200)):
-        return request.app.state.pack_files.selection(search)
+    def select_trash(
+        request: Request,
+        search: str = Query(default="", max_length=200),
+        zone: Literal["library", "inbox"] = "library",
+    ):
+        return request.app.state.pack_files.selection(search, zone=zone)
 
     @api.get("/pack-trash")
     def list_trash(
@@ -83,8 +87,9 @@ def router(auth_required):
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=200)] = 24,
         search: str = Query(default="", max_length=200),
+        zone: Literal["library", "inbox"] = "library",
     ):
-        return request.app.state.pack_files.trash(offset, limit, search)
+        return request.app.state.pack_files.trash(offset, limit, search, zone=zone)
 
     @api.post("/pack-trash/restore", status_code=202)
     def restore(body: Restore, request: Request):

@@ -580,7 +580,7 @@ class PackOperations:
         return self.task(identity)
 
     @staticmethod
-    def trash_statement(search):
+    def trash_statement(search, zone="library"):
         deleting = (
             select(PackFileStep.requested_id)
             .join(Task, Task.id == PackFileStep.operation_id)
@@ -593,8 +593,11 @@ class PackOperations:
         statement = (
             select(PackTrashItem)
             .join(ImagePack)
+            .join(Root, Root.id == ImagePack.root_id)
             .where(PackTrashItem.status == "active", PackTrashItem.id.not_in(deleting))
         )
+        if zone is not None:
+            statement = statement.where(Root.zone == zone)
         if search:
             statement = statement.where(
                 ImagePack.name.contains(search, autoescape=True)
@@ -602,9 +605,9 @@ class PackOperations:
             )
         return statement.order_by(PackTrashItem.deleted_at.desc(), PackTrashItem.id)
 
-    def trash(self, offset, limit, search=""):
+    def trash(self, offset, limit, search="", zone="library"):
         with self.db.read() as session:
-            statement = self.trash_statement(search)
+            statement = self.trash_statement(search, zone=zone)
             rows = session.scalars(statement.offset(offset).limit(limit))
             return {
                 "items": [
@@ -639,9 +642,11 @@ class PackOperations:
                 "limit": limit,
             }
 
-    def selection(self, search=""):
+    def selection(self, search="", zone="library"):
         with self.db.read() as session:
-            return membership(session, self.trash_statement(search), PackTrashItem.id, "pack-trash")
+            return membership(
+                session, self.trash_statement(search, zone=zone), PackTrashItem.id, "pack-trash"
+            )
 
     def close(self):
         self.stop.set()

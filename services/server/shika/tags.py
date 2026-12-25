@@ -14,24 +14,20 @@ class Tags:
     def json(tag):
         return {"id": tag.id, "name": tag.name}
 
-    def list(self, search="", offset=0, limit=200):
+    def list(self, search="", offset=0, limit=200, zone="library"):
         with self.db.read() as session:
             criteria = Tag.name.contains(search, autoescape=True)
             total = session.scalar(select(func.count()).select_from(Tag).where(criteria))
-            count = func.count(
-                case(
-                    (
-                        and_(
-                            Video.status == "available",
-                            Video.error.is_(None),
-                            Root.available.is_(True),
-                            Root.enabled.is_(True),
-                            enabled_path(session, Video.path),
-                        ),
-                        Video.id,
-                    )
-                )
-            )
+            conditions = [
+                Video.status == "available",
+                Video.error.is_(None),
+                Root.available.is_(True),
+                Root.enabled.is_(True),
+                enabled_path(session, Video.path, zone=zone),
+            ]
+            if zone is not None:
+                conditions.append(Root.zone == zone)
+            count = func.count(case((and_(*conditions), Video.id)))
             query = (
                 select(Tag, count)
                 .outerjoin(VideoTag, VideoTag.tag_id == Tag.id)

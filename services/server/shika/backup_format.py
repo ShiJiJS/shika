@@ -38,7 +38,7 @@ TABLES = [table for table in Base.metadata.sorted_tables if table.name in LEGACY
 
 def backup_columns(table):
     excluded = {
-        "roots": {"kind", "enabled"},
+        "roots": {"kind", "enabled", "zone"},
         "playback_rounds": {"membership", "source", "sort", "sequence_revision"},
         "round_entries": {"source_ordinal"},
     }
@@ -48,7 +48,9 @@ def backup_columns(table):
 def require_legacy_backup(session):
     """Never report a successful v1 export/restore that would omit new data."""
     typed_root = session.scalar(
-        select(Root.id).where((Root.kind != "video") | Root.enabled.is_(False)).limit(1)
+        select(Root.id)
+        .where((Root.kind != "video") | Root.enabled.is_(False) | (Root.zone != "library"))
+        .limit(1)
     )
     new_data = any(
         session.scalar(select(table.c[next(iter(table.c.keys()))]).limit(1)) is not None

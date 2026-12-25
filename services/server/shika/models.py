@@ -46,12 +46,14 @@ class Root(Base):
     path: Mapped[str] = mapped_column(Text, unique=True)
     mount_id: Mapped[str] = mapped_column(String)
     kind: Mapped[str] = mapped_column(String, default="video", server_default="video")
+    zone: Mapped[str] = mapped_column(String, default="library", server_default="library")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     available: Mapped[bool] = mapped_column(Boolean, default=False)
     error: Mapped[str | None] = mapped_column(String, nullable=True)
     last_scan: Mapped[float | None] = mapped_column(Float, nullable=True)
     __table_args__ = (
         CheckConstraint("kind IN ('video','pack')"),
+        CheckConstraint("zone IN ('library','inbox')"),
         CheckConstraint("enabled IN (0,1)"),
     )
 

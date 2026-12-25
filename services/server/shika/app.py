@@ -68,6 +68,7 @@ class ChangePassphrase(Input):
 
 class RootInput(Input):
     kind: Literal["video", "pack"] | None = None
+    zone: Literal["library", "inbox"] | None = None
     enabled: bool | None = None
     name: str = Field(min_length=1, max_length=100)
     path: str = Field(min_length=1, max_length=4096)
@@ -80,6 +81,7 @@ class PlaybackScope(Input):
     file_type: str | None = Field(default=None, max_length=16)
     tag_ids: list[str] = Field(default_factory=list, max_length=256)
     search: str = Field(default="", max_length=200)
+    zone: Literal["library", "inbox"] = "library"
 
 
 class RoundInput(Input):
@@ -405,7 +407,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
             "server_id": server_id,
             "api_version": 1,
             "sqlite_version": sqlite3.sqlite_version,
-            "schema_version": "0014",
+            "schema_version": "0015",
             "management_epoch": epoch,
             "management_history_available": history_available,
             "management_backups": {
@@ -416,6 +418,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
             "capabilities": [
                 "credential_management",
                 "typed_roots",
+                "root_zones",
                 "root_scan_progress",
                 "scoped_scans",
                 "media_catalog_counts",
@@ -472,8 +475,8 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         return {"items": request.app.state.catalog.roots()}
 
     @app.get("/api/v1/library-state", dependencies=auth_required)
-    def preparation(request: Request):
-        return library_state(request.app.state.db)
+    def preparation(request: Request, zone: Literal["library", "inbox"] = "library"):
+        return library_state(request.app.state.db, zone=zone)
 
     def save_root(body, request, root_id=None):
         scanner = request.app.state.scanner
@@ -486,7 +489,12 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
                 ):
                     raise LibraryError("operation_busy", "文件操作进行中，请完成后再修改媒体目录")
             return request.app.state.catalog.save_root(
-                body.name, body.path, root_id, kind=body.kind, enabled=body.enabled
+                body.name,
+                body.path,
+                root_id,
+                kind=body.kind,
+                enabled=body.enabled,
+                zone=body.zone,
             )
 
     @app.post("/api/v1/roots", dependencies=auth_required, status_code=201)
@@ -502,22 +510,31 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         request: Request,
         parent_id: str | None = None,
         kind: Literal["video", "pack"] = "video",
+        zone: Literal["library", "inbox"] = "library",
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int | None, Query(ge=1, le=200)] = None,
     ):
-        return request.app.state.catalog.directories(parent_id, kind, offset=offset, limit=limit)
+        return request.app.state.catalog.directories(
+            parent_id, kind, zone=zone, offset=offset, limit=limit
+        )
 
     @app.get("/api/v1/directories/resolve", dependencies=auth_required)
     def resolve_directory(
         request: Request,
         path: Annotated[str, Query(min_length=1, max_length=4096)],
         kind: Literal["video", "pack"] = "video",
+        zone: Literal["library", "inbox"] | None = None,
     ):
-        return request.app.state.catalog.directory(path=path, kind=kind)
+        return request.app.state.catalog.directory(path=path, kind=kind, zone=zone)
 
     @app.get("/api/v1/directories/{directory_id}", dependencies=auth_required)
-    def directory(directory_id: str, request: Request, kind: Literal["video", "pack"] = "video"):
-        return request.app.state.catalog.directory(directory_id=directory_id, kind=kind)
+    def directory(
+        directory_id: str,
+        request: Request,
+        kind: Literal["video", "pack"] = "video",
+        zone: Literal["library", "inbox"] | None = None,
+    ):
+        return request.app.state.catalog.directory(directory_id=directory_id, kind=kind, zone=zone)
 
     @app.get("/api/v1/pack-tags", dependencies=auth_required, response_model=PackTagPage)
     def pack_tags(
@@ -525,8 +542,9 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         search: Annotated[str, Query(max_length=200)] = "",
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        zone: Literal["library", "inbox"] = "library",
     ):
-        return request.app.state.pack_tags.list(search, offset, limit)
+        return request.app.state.pack_tags.list(search, offset, limit, zone=zone)
 
     @app.get("/api/v1/pack-tags/resolve", dependencies=auth_required)
     def resolve_pack_tags(
@@ -588,6 +606,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         sort: Literal["path", "name", "newest", "recent"] = "path",
         name_locale: Literal["zh-CN"] | None = None,
         anchor_ids: Annotated[list[str] | None, Query(max_length=16)] = None,
+        zone: Literal["library", "inbox"] = "library",
     ):
         return request.app.state.catalog.videos(
             offset=offset,
@@ -602,6 +621,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
             source=source,
             sort=localized_video_sort(sort, name_locale),
             anchor_ids=anchor_ids or (),
+            zone=zone,
         )
 
     @app.get("/api/v1/videos/selection", dependencies=auth_required)
@@ -616,6 +636,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         source: Literal["library", "tags", "recent"] = "library",
         sort: Literal["path", "name", "newest", "recent"] = "path",
         name_locale: Literal["zh-CN"] | None = None,
+        zone: Literal["library", "inbox"] = "library",
     ):
         return request.app.state.catalog.selection(
             directory_id=directory_id,
@@ -626,6 +647,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
             tag_ids=tag_ids or (),
             source=source,
             sort=localized_video_sort(sort, name_locale),
+            zone=zone,
         )
 
     @app.get("/api/v1/videos/{video_id}/thumbnail", dependencies=auth_required)
@@ -661,6 +683,8 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         scope = body.scope.model_dump(exclude_none=True)
         if not scope["search"]:
             scope.pop("search")
+        if scope.get("zone") == "library":
+            scope.pop("zone")
         return request.app.state.playback.create(
             body.order,
             scope,
@@ -687,15 +711,16 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
     def recent(
         request: Request,
         kind: Literal["video", "pack"] = "video",
+        zone: Literal["library", "inbox"] = "library",
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=200)] = 24,
     ):
         if kind == "pack":
             return request.app.state.packs.list(
-                offset=offset, limit=limit, source="recent", sort="recent"
+                offset=offset, limit=limit, source="recent", sort="recent", zone=zone
             )
         return request.app.state.catalog.videos(
-            offset=offset, limit=limit, source="recent", sort="recent"
+            offset=offset, limit=limit, source="recent", sort="recent", zone=zone
         )
 
     @app.patch("/api/v1/rounds/{round_id}/position", dependencies=auth_required)
@@ -720,8 +745,9 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         search: Annotated[str, Query(max_length=200)] = "",
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=200)] = 200,
+        zone: Literal["library", "inbox"] = "library",
     ):
-        return request.app.state.tags.list(search, offset, limit)
+        return request.app.state.tags.list(search, offset, limit, zone=zone)
 
     @app.post("/api/v1/tags", dependencies=auth_required, status_code=201)
     def create_tag(body: TagInput, request: Request):
@@ -746,8 +772,9 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         request: Request,
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        zone: Literal["library", "inbox"] = "library",
     ):
-        return request.app.state.files.trash(offset, limit)
+        return request.app.state.files.trash(offset, limit, zone=zone)
 
     @app.post("/api/v1/backups", dependencies=auth_required, status_code=202)
     def export_backup(body: WriteInput, request: Request):

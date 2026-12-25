@@ -38,12 +38,15 @@ class Packs:
         sort="name",
         status="available",
         source="library",
+        zone="library",
     ):
         if sort == "title" and not title_order_available():
             raise LibraryError(
                 "pack_title_order_unavailable", "服务尚不支持中文标题排序，请更新服务环境", 503
             )
         statement = select(ImagePack).join(Root).outerjoin(PackProgress)
+        if zone is not None:
+            statement = statement.where(Root.zone == zone)
         if source == "recent":
             statement = statement.join(RecentEntry, RecentEntry.pack_id == ImagePack.id).where(
                 RecentEntry.kind == "pack"
@@ -56,14 +59,14 @@ class Packs:
                 Root.available.is_(True),
                 Root.enabled.is_(True),
                 Root.kind == "pack",
-                owned_path(session, ImagePack.path, ImagePack.root_id),
+                owned_path(session, ImagePack.path, ImagePack.root_id, zone=zone),
             )
             if status == "available":
                 readable = exists(
                     select(PackPage.id).where(
                         PackPage.pack_id == ImagePack.id,
                         PackPage.error.is_(None),
-                        owned_path(session, PackPage.path, ImagePack.root_id),
+                        owned_path(session, PackPage.path, ImagePack.root_id, zone=zone),
                     )
                 )
                 statement = statement.where(ImagePack.error.is_(None), readable)
@@ -255,7 +258,7 @@ class Packs:
     def pages(self, pack_id, *, offset=0, limit=100, version=None):
         with self.db.read() as session:
             session.connection().exec_driver_sql("BEGIN")
-            pack = session.scalar(self.statement(session).where(ImagePack.id == pack_id))
+            pack = session.scalar(self.statement(session, zone=None).where(ImagePack.id == pack_id))
             if not pack:
                 raise LibraryError("pack_unavailable", "图包当前不可读取", 404)
             if version is not None and pack.content_version != version:
@@ -280,7 +283,7 @@ class Packs:
     def cover(self, pack_id, version=None):
         with self.db.read() as session:
             session.connection().exec_driver_sql("BEGIN")
-            pack = session.scalar(self.statement(session).where(ImagePack.id == pack_id))
+            pack = session.scalar(self.statement(session, zone=None).where(ImagePack.id == pack_id))
             if not pack:
                 raise LibraryError("pack_unavailable", "图包当前不可读取", 404)
             if version is not None and pack.content_version != version:

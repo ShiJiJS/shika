@@ -22,6 +22,7 @@ class Scope(Input):
     search: str = Field(default="", max_length=200)
     tag_ids: list[Identity] = Field(default_factory=list, max_length=256)
     read_state: Literal["all", "unread", "reading", "completed"] = "all"
+    zone: Literal["library", "inbox"] = "library"
 
 
 class Create(Command):
@@ -83,7 +84,10 @@ def router(auth_required):
 
     @api.post("/pack-sessions", status_code=201)
     def create(body: Create, request: Request):
-        return request.app.state.reading.create(**body.model_dump())
+        payload = body.model_dump()
+        if payload["scope"].get("zone") == "library":
+            payload["scope"].pop("zone")
+        return request.app.state.reading.create(**payload)
 
     @api.get("/pack-sessions/{identity}")
     def read(identity: str, request: Request):

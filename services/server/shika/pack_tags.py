@@ -30,33 +30,29 @@ class PackTags:
                 "missing_ids": sorted(requested - {tag.id for tag in tags}),
             }
 
-    def list(self, search="", offset=0, limit=200):
+    def list(self, search="", offset=0, limit=200, zone="library"):
         with self.db.read() as session:
             session.connection().exec_driver_sql("BEGIN")
             criteria = PackTag.name.contains(search, autoescape=True)
-            count = func.count(
-                case(
-                    (
-                        and_(
-                            ImagePack.status == "available",
-                            ImagePack.error.is_(None),
-                            Root.available.is_(True),
-                            Root.enabled.is_(True),
-                            owned_path(session, ImagePack.path, ImagePack.root_id),
-                            exists(
-                                select(PackPage.id)
-                                .where(
-                                    PackPage.pack_id == ImagePack.id,
-                                    PackPage.error.is_(None),
-                                    owned_path(session, PackPage.path, ImagePack.root_id),
-                                )
-                                .correlate(ImagePack)
-                            ),
-                        ),
-                        ImagePack.id,
+            conditions = [
+                ImagePack.status == "available",
+                ImagePack.error.is_(None),
+                Root.available.is_(True),
+                Root.enabled.is_(True),
+                owned_path(session, ImagePack.path, ImagePack.root_id, zone=zone),
+                exists(
+                    select(PackPage.id)
+                    .where(
+                        PackPage.pack_id == ImagePack.id,
+                        PackPage.error.is_(None),
+                        owned_path(session, PackPage.path, ImagePack.root_id, zone=zone),
                     )
-                )
-            )
+                    .correlate(ImagePack)
+                ),
+            ]
+            if zone is not None:
+                conditions.append(Root.zone == zone)
+            count = func.count(case((and_(*conditions), ImagePack.id)))
             statement = (
                 select(PackTag, count)
                 .outerjoin(PackTagLink, PackTagLink.tag_id == PackTag.id)

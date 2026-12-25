@@ -19,7 +19,8 @@ class Playback:
     def eligible(self, session, round):
         # Fixed sessions only drop currently unavailable members. Entry filters
         # were evaluated once at creation; editing tags cannot change membership.
-        scope = {} if round.membership == "fixed" else round.scope
+        zone = round.scope.get("zone", "library")
+        scope = {"zone": zone} if round.membership == "fixed" else {**round.scope, "zone": zone}
         try:
             candidates = (
                 self.catalog.video_statement(session, **scope)
@@ -86,7 +87,8 @@ class Playback:
             if not allow_missing_scope or error.code != "directory_not_found":
                 raise
             candidates = []
-        if not prepared(session):
+        zone = scope.get("zone", "library")
+        if not prepared(session, zone=zone):
             if membership == "fixed":
                 raise LibraryError("library_preparing", "视频首扫尚未完成，请稍后进入预览", 409)
             candidates = []
@@ -125,7 +127,7 @@ class Playback:
             session.add(Setting(key="active_round", value=round.id))
         session.flush()
         refresh = session.get(Setting, "library_round_refresh")
-        if refresh and prepared(session):
+        if refresh and prepared(session, zone=zone):
             session.delete(refresh)
         return self.summary(session, round)
 
@@ -143,7 +145,11 @@ class Playback:
                 refresh = session.get(Setting, "library_round_refresh")
                 if refresh and round.membership == "fixed":
                     session.delete(refresh)
-                elif refresh and refresh.value and prepared(session):
+                elif (
+                    refresh
+                    and refresh.value
+                    and prepared(session, zone=round.scope.get("zone", "library"))
+                ):
                     session.delete(refresh)
                     try:
                         expected = set(
@@ -180,7 +186,7 @@ class Playback:
         ]
 
     def summary(self, session, round):
-        ready = prepared(session)
+        ready = prepared(session, zone=round.scope.get("zone", "library"))
         entries = self.eligible(session, round) if ready else []
         cursor = next((i for i, row in enumerate(entries) if row[0] >= round.cursor), len(entries))
         selected = None

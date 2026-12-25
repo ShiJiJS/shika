@@ -8,21 +8,28 @@ from .packs import Packs
 from .root_scan_progress import ACTIVE, latest
 
 
-def prepared(session, kind="video"):
+def prepared(session, kind="video", zone="library"):
     configured = list(session.scalars(select(Root)))
-    roots = [root for root in configured if root.mount_id and root.enabled and root.kind == kind]
+    roots = [
+        root
+        for root in configured
+        if root.mount_id
+        and root.enabled
+        and root.kind == kind
+        and (zone is None or root.zone == zone)
+    ]
     if kind == "video":
         roots = list(
             {
                 owner.id: owner
                 for root in roots
-                if (owner := owner_for_path(root.path, configured))
+                if (owner := owner_for_path(root.path, configured, "video", zone=zone))
             }.values()
         )
     return bool(roots) and all(root.last_scan is not None for root in roots)
 
 
-def library_state(db):
+def library_state(db, zone="library"):
     # Streaming imports prepared(); defer the full catalog dependency until
     # application modules have finished initializing.
     from .catalog import Catalog
@@ -61,9 +68,10 @@ def library_state(db):
             for root in roots
         }
 
-        def kind_scanning(kind):
+        def kind_scanning(kind, target_zone=None):
             return any(
                 root.kind == kind
+                and (target_zone is None or root.zone == target_zone)
                 and scans[root.id]
                 and scans[root.id]["status"] in ACTIVE
                 and any(
@@ -76,29 +84,67 @@ def library_state(db):
                 and (task.phase.startswith("pack_") == (kind == "pack"))
             )
 
-        return {
-            "ready": prepared(session),
-            "media": {
-                "video": {
-                    "ready": prepared(session),
-                    "scanning": kind_scanning("video"),
-                    "indexed": session.scalar(
-                        select(func.count()).select_from(
-                            Catalog.video_statement(session).order_by(None).subquery()
-                        )
-                    ),
+        def zone_summary(target_zone):
+            zone_roots = [
+                root
+                for root in roots
+                if root.mount_id and root.enabled and root.zone == target_zone
+            ]
+            video_ready = prepared(session, "video", zone=target_zone)
+            pack_ready = prepared(session, "pack", zone=target_zone)
+            video_indexed = session.scalar(
+                select(func.count()).select_from(
+                    Catalog.video_statement(session, zone=target_zone).order_by(None).subquery()
+                )
+            )
+            pack_indexed = session.scalar(
+                select(func.count()).select_from(
+                    Packs(db).statement(session, zone=target_zone).order_by(None).subquery()
+                )
+            )
+            return {
+                "configured": bool(zone_roots),
+                "ready": video_ready,
+                "media": {
+                    "video": {
+                        "ready": video_ready,
+                        "scanning": kind_scanning("video", target_zone),
+                        "indexed": video_indexed,
+                    },
+                    "pack": {
+                        "ready": pack_ready,
+                        "scanning": kind_scanning("pack", target_zone),
+                        "indexed": pack_indexed,
+                    },
                 },
+            }
+
+        zones = {
+            "library": zone_summary("library"),
+            "inbox": zone_summary("inbox"),
+        }
+        current = zones[zone]
+        indexed_query = (
+            select(func.count())
+            .select_from(Video)
+            .join(Root, Root.id == Video.root_id)
+            .where(
+                Video.status == "available",
+                Root.zone == zone,
+                enabled_path(session, Video.path, zone=zone),
+            )
+        )
+
+        return {
+            "ready": current["ready"],
+            "media": {
+                "video": current["media"]["video"],
                 "pack": {
-                    "ready": prepared(session, "pack"),
-                    "scanning": kind_scanning("pack"),
+                    **current["media"]["pack"],
                     "counts": result.get("packs", {}),
-                    "indexed": session.scalar(
-                        select(func.count()).select_from(
-                            Packs(db).statement(session).order_by(None).subquery()
-                        )
-                    ),
                 },
             },
+            "zones": zones,
             "scanning": bool(pending),
             "scan_queue": [
                 {"task_id": t.id, "scope": t.result.get("scope"), "created_at": t.created_at}
@@ -116,16 +162,13 @@ def library_state(db):
             },
             "failure_reasons": result.get("failure_reasons", {}),
             "warning_reasons": result.get("warning_reasons", {}),
-            "indexed": session.scalar(
-                select(func.count())
-                .select_from(Video)
-                .where(Video.status == "available", enabled_path(session, Video.path))
-            ),
+            "indexed": session.scalar(indexed_query),
             "roots": [
                 {
                     "id": root.id,
                     "ready": root.last_scan is not None and bool(root.mount_id),
                     "kind": root.kind,
+                    "zone": root.zone,
                     "enabled": root.enabled,
                     "available": root.available,
                     "last_scan": root.last_scan,

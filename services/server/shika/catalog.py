@@ -61,13 +61,16 @@ class Catalog:
             "path": root.path,
             "directory_id": directory.id,
             "kind": root.kind,
+            "zone": root.zone,
             "enabled": root.enabled,
             "available": root.available,
             "error": root.error,
             "last_scan": root.last_scan,
         }
 
-    def save_root(self, name, path, root_id=None, *, kind=None, enabled=None):
+    def save_root(self, name, path, root_id=None, *, kind=None, enabled=None, zone=None):
+        if zone is not None and zone not in ("library", "inbox"):
+            raise LibraryError("invalid_root_zone", "不支持的目录区域", 422)
         candidate, mount = validate_path(path, self.settings.mounts)
         if excluded(candidate, self.settings.data_dir):
             raise LibraryError("reserved_directory", "该目录保留给回收站或管理数据", 422)
@@ -127,11 +130,13 @@ class Catalog:
                 previous_path != str(candidate)
                 or (kind is not None and root.kind != kind)
                 or (enabled is not None and root.enabled != enabled)
+                or (zone is not None and root.zone != zone)
             )
             if kind is not None and root.kind != kind:
                 root.last_scan, root.available, root.error = None, False, None
             root.name, root.mount_id = name, mount.id
             root.kind = kind if kind is not None else root.kind
+            root.zone = zone if zone is not None else root.zone
             root.enabled = enabled if enabled is not None else root.enabled
             if policy_changed:
                 scopes = {candidate, Path(previous_path)} if previous_path else {candidate}
@@ -152,10 +157,14 @@ class Catalog:
             self.ensure_directory(session, candidate, root.id)
             return self.root_json(session, root)
 
-    def directories(self, parent_id=None, kind="video", *, offset=0, limit=None):
+    def directories(self, parent_id=None, kind="video", *, zone="library", offset=0, limit=None):
         with self.db.read() as session:
             all_roots = list(session.scalars(select(Root)))
-            roots = [root for root in all_roots if root.kind == kind]
+            roots = [
+                root
+                for root in all_roots
+                if root.kind == kind and (zone is None or root.zone == zone)
+            ]
             if not parent_id:
                 selected = roots[offset:] if limit is None else roots[offset : offset + limit]
                 items = []
@@ -176,32 +185,43 @@ class Catalog:
             if not any(beneath(Path(parent.path), Path(root.path)) for root in roots):
                 raise LibraryError("directory_not_found", "目录不在接入范围内", 404)
             owner = owner_for_path(parent.path, all_roots, kind)
-            if not owner or not owner.available:
+            if not owner or (zone is not None and owner.zone != zone):
+                raise LibraryError("directory_not_found", "目录不在当前区域内", 404)
+            if not owner.available:
                 raise LibraryError("root_unavailable", "媒体目录暂不可用")
             tail = func.substr(Directory.path, len(parent.path) + 2)
-            statement = select(Directory).where(
-                Directory.path.startswith(parent.path + "/", autoescape=True),
-                func.instr(tail, "/") == 0,
+            statement = (
+                select(Directory)
+                .where(
+                    Directory.path.startswith(parent.path + "/", autoescape=True),
+                    func.instr(tail, "/") == 0,
+                )
+                .order_by(Directory.path)
             )
-            total = session.scalar(select(func.count()).select_from(statement.subquery()))
-            statement = statement.order_by(Directory.path).offset(offset)
-            if limit is not None:
-                statement = statement.limit(limit)
-            items = []
+            matching = []
             for directory in session.scalars(statement):
-                owner = owner_for_path(directory.path, all_roots, kind)
-                items.append(
+                child_owner = owner_for_path(directory.path, all_roots, kind)
+                if zone is not None and child_owner is not None and child_owner.zone != zone:
+                    continue
+                if zone is not None and child_owner is None:
+                    raw_owner = session.get(Root, directory.root_id)
+                    if raw_owner and raw_owner.zone != zone:
+                        continue
+                matching.append(
                     {
                         "id": directory.id,
-                        "root_id": owner.id if owner else directory.root_id,
+                        "root_id": child_owner.id if child_owner else directory.root_id,
                         "name": directory.name,
                         "path": directory.path,
-                        "available": bool(owner and owner.available),
+                        "zone": child_owner.zone if child_owner else owner.zone,
+                        "available": bool(child_owner and child_owner.available),
                     }
                 )
+            total = len(matching)
+            items = matching[offset:] if limit is None else matching[offset : offset + limit]
             return {"items": items, "total": total, "offset": offset, "limit": limit}
 
-    def directory(self, *, directory_id=None, path=None, kind="video"):
+    def directory(self, *, directory_id=None, path=None, kind="video", zone=None):
         with self.db.read() as session:
             if path is not None:
                 validate_path(path, self.settings.mounts)
@@ -220,12 +240,19 @@ class Catalog:
             if not roots:
                 raise LibraryError("directory_not_found", "目录不在当前接入范围内", 404)
             owner = owner_for_path(directory.path, roots, kind)
+            if zone is not None and owner is not None and owner.zone != zone:
+                raise LibraryError("directory_not_found", "目录不在当前区域内", 404)
+            if zone is not None and owner is None:
+                raw_owner = session.get(Root, directory.root_id)
+                if raw_owner and raw_owner.zone != zone:
+                    raise LibraryError("directory_not_found", "目录不在当前区域内", 404)
             available = bool(owner and owner.available)
             return {
                 "id": directory.id,
                 "root_id": owner.id if owner else directory.root_id,
                 "path": directory.path,
                 "name": directory.name,
+                "zone": owner.zone if owner else None,
                 "available": available,
                 "error": None
                 if available
@@ -243,15 +270,18 @@ class Catalog:
         duration=None,
         file_type=None,
         tag_ids=(),
+        zone="library",
     ):
         statement = select(Video).join(Root).where(Video.status == status)
+        if zone is not None:
+            statement = statement.where(Root.zone == zone)
         if status == "available":
             statement = statement.where(
                 Root.available.is_(True),
                 Root.enabled.is_(True),
                 Root.kind == "video",
                 Video.error.is_(None),
-                enabled_path(session, Video.path),
+                enabled_path(session, Video.path, zone=zone),
             )
         if directory_id:
             directory = session.get(Directory, directory_id)

@@ -593,17 +593,19 @@ class FileOperations:
             self.enqueue(operation_id)
         return result["operation_id"]
 
-    def trash(self, offset, limit):
+    def trash(self, offset, limit, zone="library"):
         with self.db.read() as session:
-            total = session.scalar(
-                select(func.count()).select_from(TrashItem).where(TrashItem.status == "active")
-            )
-            items = session.scalars(
+            base = (
                 select(TrashItem)
+                .join(Video, TrashItem.video_id == Video.id)
+                .join(Root, Video.root_id == Root.id)
                 .where(TrashItem.status == "active")
-                .order_by(TrashItem.deleted_at.desc(), TrashItem.id)
-                .offset(offset)
-                .limit(limit)
+            )
+            if zone is not None:
+                base = base.where(Root.zone == zone)
+            total = session.scalar(select(func.count()).select_from(base.subquery()))
+            items = session.scalars(
+                base.order_by(TrashItem.deleted_at.desc(), TrashItem.id).offset(offset).limit(limit)
             )
             return {
                 "items": [

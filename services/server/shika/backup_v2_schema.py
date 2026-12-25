@@ -11,7 +11,8 @@ from .backup_format import invalid, plain_path
 from .models import Base, PackSession, PackSessionEntry, PlaybackRound, Setting
 from .reading import DEFAULTS
 
-SCHEMA = "0013"
+SCHEMA = "0015"
+SUPPORTED_SCHEMAS = frozenset({"0013", "0015"})
 TABLE_NAMES = frozenset(
     {
         "roots",
@@ -209,6 +210,8 @@ def validate_row(name, row):
                 len(value) != 64 or any(c not in "0123456789abcdef" for c in value)
             ):
                 invalid()
+    if name == "roots" and row["zone"] not in ("library", "inbox"):
+        invalid("备份目录区域不合法")
     if sanitized(name, row) != row:
         invalid("备份不能包含缩略图或扫描身份缓存")
 

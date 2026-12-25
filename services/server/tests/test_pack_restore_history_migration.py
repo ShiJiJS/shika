@@ -104,7 +104,7 @@ def test_0011_upgrade_preserves_old_pack_and_video_tables_and_snapshots_before_d
                 for t, rows in before.items()
             )
             assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == (
-                "0014",
+                "0015",
             )
             for table in (
                 "pack_restore_plans",

@@ -39,7 +39,8 @@ class Reading:
 
     def eligible(self, session, value):
         # Only current availability can remove fixed members, never entry filters.
-        available = self.packs.statement(session).with_only_columns(ImagePack.id)
+        zone = value.scope.get("zone", "library")
+        available = self.packs.statement(session, zone=zone).with_only_columns(ImagePack.id)
         return select(PackSessionEntry).where(
             PackSessionEntry.session_id == value.id,
             PackSessionEntry.pack_id.in_(available),

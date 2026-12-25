@@ -115,9 +115,11 @@ class MediaStreams:
         fd = None
         try:
             with self.db.read() as session:
-                if not prepared(session):
-                    raise LibraryError("library_preparing", "视频库正在准备，完成后即可播放", 409)
                 video = session.get(Video, video_id)
+                root = session.get(Root, video.root_id) if video else None
+                zone = root.zone if root else "library"
+                if not prepared(session, zone=zone):
+                    raise LibraryError("library_preparing", "视频库正在准备，完成后即可播放", 409)
                 fd = self.verified_fd(session, video)
             return DescriptorResponse(fd, self.slots.release, video)
         except BaseException:
