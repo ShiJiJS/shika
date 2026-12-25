@@ -22,6 +22,8 @@ from .errors import LibraryError
 from .file_operations import FileOperations
 from .file_state import reserved_video_ids
 from .images import ImageStreams
+from .inbox_promote import InboxPromote
+from .inbox_promote_api import router as inbox_promote_router
 from .library_state import library_state
 from .maintenance_tasks import router as maintenance_tasks_router
 from .management_backup_api import router as management_backup_router
@@ -256,6 +258,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         app.state.files = FileOperations(
             db, configured, catalog, app.state.playback, file_fault_hook
         )
+        app.state.inbox_promote = InboxPromote(db, configured, catalog, app.state.packs)
         app.state.backups = Backups(db, configured, scanner, app.state.files, backup_fault_hook)
         app.state.login_attempts = {}
         app.state.login_lock = threading.Lock()
@@ -276,6 +279,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
         finally:
             app.state.backups.close()
             scanner.close()
+            app.state.inbox_promote.close()
             app.state.files.close()
             app.state.pack_restore_plans.close()
             app.state.pack_missing.close()
@@ -346,6 +350,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
     app.include_router(reading_router(auth_required))
     app.include_router(pack_operations_router(auth_required))
     app.include_router(maintenance_tasks_router(auth_required))
+    app.include_router(inbox_promote_router(auth_required))
     app.include_router(management_backup_router(auth_required))
     app.include_router(management_history_router(auth_required))
 
@@ -419,6 +424,7 @@ def create_app(settings: Settings | None = None, file_fault_hook=None, backup_fa
                 "credential_management",
                 "typed_roots",
                 "root_zones",
+                "inbox_promote",
                 "root_scan_progress",
                 "scoped_scans",
                 "media_catalog_counts",

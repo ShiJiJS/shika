@@ -286,6 +286,33 @@ class MaintenanceTasks:
                     unfinished=unfinished,
                     graph_id=summary["graph_id"],
                 )
+        if summary["kind"] in ("inbox_promote_videos", "inbox_promote_packs"):
+            with self.db.write_lock, self.db.read() as session:
+                task = session.get(Task, identity)
+                raw_items = (task.result or {}).get("items", []) if task else []
+                filtered = [
+                    {
+                        "id": entry["id"],
+                        "requested_id": entry["id"],
+                        "media_id": entry["id"],
+                        "name": entry["name"],
+                        "path": entry["destination_path"],
+                        "source_path": entry["source_path"],
+                        "phase": "completed" if entry["outcome"] != "pending" else "promoting",
+                        "outcome": entry["outcome"],
+                        "error": entry["error"],
+                    }
+                    for entry in raw_items
+                    if not unfinished or entry["outcome"] != "succeeded"
+                ]
+                return {
+                    "operation_id": identity,
+                    "historical": summary["historical"],
+                    "items": filtered[offset : offset + limit],
+                    "total": len(filtered),
+                    "offset": offset,
+                    "limit": limit,
+                }
         if summary["kind"] == "pack_forget_missing":
             step = PackMissingMember
             statement = select(

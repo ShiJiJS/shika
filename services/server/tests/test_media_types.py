@@ -205,6 +205,7 @@ def test_nested_type_barriers_and_typed_directory_contract(library, samples):
     assert set(info["capabilities"]) == {
         "typed_roots",
         "root_zones",
+        "inbox_promote",
         "root_scan_progress",
         "scoped_scans",
         "media_catalog_counts",
