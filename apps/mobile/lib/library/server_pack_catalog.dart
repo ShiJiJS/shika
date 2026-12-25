@@ -67,6 +67,11 @@ mixin _ServerPackCatalog on LibraryRepository {
     }
   }
 
+  Map<String, String> get _zoneQuery =>
+      capabilities.rootZones && zone == LibraryZone.inbox
+      ? const {'zone': 'inbox'}
+      : const {};
+
   Future<String> _packDirectoryId(
     String path,
     ServerApi target,
@@ -77,7 +82,7 @@ mixin _ServerPackCatalog on LibraryRepository {
       '/api/v1/directories/resolve',
       using: target,
       cancel: scope,
-      query: {'kind': 'pack', 'path': path},
+      query: {'kind': 'pack', 'path': path, ..._zoneQuery},
     );
     if (directory['available'] != true) {
       throw const LibraryFailure('图包目录暂不可用，请检查挂载或目录启停状态');
@@ -239,6 +244,7 @@ mixin _ServerPackCatalog on LibraryRepository {
         'source': query.source.name,
         'sort': _packSort(query.sort),
         'directory_id': ?directory,
+        ..._zoneQuery,
         if (query.tags.isNotEmpty) 'tag_ids': query.tags.toList()..sort(),
         if (anchors != null) 'anchor_ids': anchors.take(16).toList(),
       },
@@ -268,7 +274,12 @@ mixin _ServerPackCatalog on LibraryRepository {
       '/api/v1/pack-tags',
       using: target,
       cancel: scope,
-      query: {'search': search, 'offset': '$offset', 'limit': '$limit'},
+      query: {
+        'search': search,
+        'offset': '$offset',
+        'limit': '$limit',
+        ..._zoneQuery,
+      },
     );
     _packCurrent(target, generation, scope);
     return CatalogPage(
@@ -362,6 +373,7 @@ mixin _ServerPackCatalog on LibraryRepository {
         'offset': '$offset',
         'limit': '$limit',
         'parent_id': ?id,
+        ..._zoneQuery,
       },
     );
     _packCurrent(target, generation, scope);

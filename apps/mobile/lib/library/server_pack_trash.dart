@@ -46,7 +46,12 @@ class _ServerPackTrash implements PackTrashCatalog {
       '/api/v1/pack-trash',
       using: target,
       cancel: scope,
-      query: {'search': search, 'offset': '$offset', 'limit': '$limit'},
+      query: {
+        'search': search,
+        'offset': '$offset',
+        'limit': '$limit',
+        ...owner._zoneQuery,
+      },
     );
     current(scope);
     try {
@@ -116,7 +121,7 @@ class _ServerPackTrash implements PackTrashCatalog {
       '/api/v1/pack-trash/selection',
       using: target,
       cancel: scope,
-      query: {'search': search},
+      query: {'search': search, ...owner._zoneQuery},
     );
     current(scope);
     try {

@@ -400,6 +400,8 @@ class _ServerPackReader implements PackReader {
           'search': query.search,
           'tag_ids': query.tags.toList()..sort(),
           'read_state': query.readState.name,
+          if (owner.capabilities.rootZones && owner.zone == LibraryZone.inbox)
+            'zone': 'inbox',
         };
         if (!createScopes.containsKey(operation.requestId) &&
             createScopes.length >= 16) {

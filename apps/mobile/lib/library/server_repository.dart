@@ -136,10 +136,27 @@ class ServerLibraryRepository extends LibraryRepository
   RequestScope? _countsWork;
   int _countsRevision = 0;
 
+  @override
+  Map<String, String> get _zoneQuery =>
+      capabilities.rootZones && zone == LibraryZone.inbox
+      ? const {'zone': 'inbox'}
+      : const {};
+
+  @override
+  void setActiveZone(LibraryZone next) {
+    if (next == activeZone.value) return;
+    super.setActiveZone(next);
+    if (snapshot.connected) {
+      unawaited(refreshCatalogCounts());
+      schedulePreparation(api, _generation);
+    }
+  }
+
   void _clearCatalogCounts() {
     _countsWork?.cancel();
     _countsWork = null;
     catalogCounts.value = null;
+    zoneCatalogCounts.value = null;
   }
 
   void _acceptCatalogCounts(
@@ -154,9 +171,17 @@ class ServerLibraryRepository extends LibraryRepository
         revision != _countsRevision) {
       return;
     }
-    catalogCounts.value = !capabilities.mediaCatalogCounts || data == null
-        ? null
-        : MediaCatalogCounts.fromLibraryState(data);
+    if (!capabilities.mediaCatalogCounts || data == null) {
+      catalogCounts.value = null;
+      zoneCatalogCounts.value = null;
+      return;
+    }
+    final parsedZones = capabilities.rootZones
+        ? MediaCatalogCounts.zonesFromLibraryState(data)
+        : null;
+    zoneCatalogCounts.value = parsedZones;
+    catalogCounts.value =
+        parsedZones?[zone] ?? MediaCatalogCounts.fromLibraryState(data);
   }
 
   @override
@@ -175,6 +200,7 @@ class ServerLibraryRepository extends LibraryRepository
       final data = await call(
         'GET',
         '/api/v1/library-state',
+        query: _zoneQuery.isEmpty ? null : _zoneQuery,
         using: target,
         cancel: work,
       );
@@ -694,6 +720,7 @@ class ServerLibraryRepository extends LibraryRepository
   Future<void> expire({String? message, bool clearCredentials = true}) async {
     _connectionError = message ?? '连接凭据已失效，请重新输入口令';
     _generation++;
+    activeZone.value = LibraryZone.library;
     _clearCatalogCounts();
     cancelVideoRead();
     cancelFolderRead();
@@ -1196,7 +1223,12 @@ class ServerLibraryRepository extends LibraryRepository
       '/api/v1/tags',
       using: target,
       cancel: work,
-      query: {'search': search, 'offset': '$offset', 'limit': '$limit'},
+      query: {
+        'search': search,
+        'offset': '$offset',
+        'limit': '$limit',
+        ..._zoneQuery,
+      },
     );
     if (_disposed ||
         generation != _generation ||
@@ -1254,8 +1286,18 @@ class ServerLibraryRepository extends LibraryRepository
         query: {'status': 'missing', 'limit': '1'},
         using: target,
       ),
-      call('GET', '/api/v1/trash', query: {'limit': '1'}, using: target),
-      call('GET', '/api/v1/library-state', using: target),
+      call(
+        'GET',
+        '/api/v1/trash',
+        query: {'limit': '1', ..._zoneQuery},
+        using: target,
+      ),
+      call(
+        'GET',
+        '/api/v1/library-state',
+        query: _zoneQuery.isEmpty ? null : _zoneQuery,
+        using: target,
+      ),
     ]);
     final tags = await allTags(target);
     final roots = rows(response[0]).map((root) {
@@ -1269,6 +1311,7 @@ class ServerLibraryRepository extends LibraryRepository
         root['path'],
         available: root['available'],
         kind: root['kind'] == 'pack' ? MediaKind.pack : MediaKind.video,
+        zone: root['zone'] == 'inbox' ? LibraryZone.inbox : LibraryZone.library,
         enabled: root['enabled'] as bool? ?? true,
         directoryId: root['directory_id'],
         error: root['error'],
@@ -1480,6 +1523,7 @@ class ServerLibraryRepository extends LibraryRepository
       final data = await call(
         'GET',
         '/api/v1/library-state',
+        query: _zoneQuery.isEmpty ? null : _zoneQuery,
         using: target,
         cancel: work,
       );
@@ -1610,7 +1654,7 @@ class ServerLibraryRepository extends LibraryRepository
       await call(
         'GET',
         '/api/v1/directories/resolve',
-        query: {'path': path},
+        query: {'path': path, ..._zoneQuery},
         cancel: cancel,
       ),
     );
@@ -1631,6 +1675,7 @@ class ServerLibraryRepository extends LibraryRepository
     if (scope.orientation.isNotEmpty) 'orientation': scope.orientation,
     if (scope.duration.isNotEmpty) 'duration': scope.duration,
     if (scope.type.isNotEmpty) 'file_type': scope.type,
+    ..._zoneQuery,
   };
 
   @override
@@ -1690,6 +1735,7 @@ class ServerLibraryRepository extends LibraryRepository
       '/api/v1/videos',
       query: {
         ...chosen,
+        ..._zoneQuery,
         'offset': '$offset',
         'limit': '$limit',
         if (anchorIds.isNotEmpty) 'anchor_ids': anchorIds.take(16).toList(),
@@ -1723,7 +1769,11 @@ class ServerLibraryRepository extends LibraryRepository
   @override
   List<FolderEntry> folders(String parent) => parent.isEmpty
       ? _state.roots
-            .where((root) => root.kind == MediaKind.video)
+            .where(
+              (root) =>
+                  root.kind == MediaKind.video &&
+                  (!capabilities.rootZones || root.zone == zone),
+            )
             .map(
               (root) => FolderEntry(
                 root.name,
@@ -1752,7 +1802,7 @@ class ServerLibraryRepository extends LibraryRepository
       await call(
         'GET',
         '/api/v1/directories',
-        query: {'parent_id': id},
+        query: {'parent_id': id, ..._zoneQuery},
         cancel: work,
       ),
     ).map(folder).toList();
@@ -1800,6 +1850,7 @@ class ServerLibraryRepository extends LibraryRepository
       cancel: work,
       query: {
         ...filters,
+        ..._zoneQuery,
         'search': entry.search,
         'source': entry.source.name,
         ..._videoOrder(entry.sort),
@@ -1834,6 +1885,7 @@ class ServerLibraryRepository extends LibraryRepository
         'sort': _packSort(query.sort),
         'directory_id': ?directory,
         if (query.tags.isNotEmpty) 'tag_ids': query.tags.toList()..sort(),
+        ..._zoneQuery,
       },
     );
     _packCurrent(target, generation, work);
@@ -1926,6 +1978,9 @@ class ServerLibraryRepository extends LibraryRepository
       final resolved = await scopeBody(scope);
       if (entry != null && entry.search.isNotEmpty) {
         resolved['search'] = entry.search;
+      }
+      if (capabilities.rootZones && zone == LibraryZone.inbox) {
+        resolved['zone'] = 'inbox';
       }
       if (scopeGeneration != _scopeGeneration || generation != _generation) {
         throw const RequestCancelled();
@@ -2645,7 +2700,7 @@ class ServerLibraryRepository extends LibraryRepository
     final page = await call(
       'GET',
       '/api/v1/trash',
-      query: {'offset': '$offset', 'limit': '$limit'},
+      query: {'offset': '$offset', 'limit': '$limit', ..._zoneQuery},
       using: target,
       cancel: work,
     );
@@ -2731,6 +2786,7 @@ class ServerLibraryRepository extends LibraryRepository
         'path': root.path,
         if (capabilities.typedRoots) 'kind': root.kind.name,
         if (capabilities.typedRoots) 'enabled': root.enabled,
+        if (capabilities.rootZones) 'zone': root.zone.name,
       },
     );
     await synchronize(target, generation);

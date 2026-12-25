@@ -156,6 +156,7 @@ class VideoCatalogPageState extends State<VideoCatalogPage> {
   void didUpdateWidget(VideoCatalogPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entry.queryKey != widget.entry.queryKey) {
+      if (oldWidget.entry.zone != widget.entry.zone) selecting = false;
       entry = widget.entry;
       search.text = entry.search;
       selection.cancel(clear: true);

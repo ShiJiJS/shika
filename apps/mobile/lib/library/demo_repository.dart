@@ -83,7 +83,9 @@ class DemoLibraryRepository extends LibraryRepository implements DemoControls {
 
   bool _matches(LibraryVideo v, VideoQuery q, [LibrarySnapshot? state]) {
     final s = state ?? _state;
+    final root = s.roots.where((r) => r.id == v.rootId).firstOrNull;
     return videoIsAvailable(v, s.roots) &&
+        (!capabilities.rootZones || root == null || root.zone == zone) &&
         (q.folder.isEmpty || under(v.path, q.folder)) &&
         v.tags.containsAll(q.tags) &&
         (q.orientation.isEmpty ||
@@ -125,7 +127,11 @@ class DemoLibraryRepository extends LibraryRepository implements DemoControls {
   List<FolderEntry> folders(String parent) {
     if (parent.isEmpty) {
       return _state.roots
-          .where((r) => r.kind == MediaKind.video)
+          .where(
+            (r) =>
+                r.kind == MediaKind.video &&
+                (!capabilities.rootZones || r.zone == zone),
+          )
           .map(
             (r) => FolderEntry(
               r.name,
@@ -672,6 +678,7 @@ class DemoLibraryRepository extends LibraryRepository implements DemoControls {
         root.path,
         available: root.available,
         kind: root.kind,
+        zone: root.zone,
         enabled: root.enabled,
         lastScan: root.lastScan,
       );

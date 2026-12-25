@@ -291,6 +291,7 @@ class PackCatalogPageState extends State<PackCatalogPage> {
   void didUpdateWidget(PackCatalogPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entry.queryKey != widget.entry.queryKey) {
+      if (oldWidget.entry.zone != widget.entry.zone) selecting = false;
       entry = widget.entry;
       search.text = entry.query.search;
       selection.cancel(clear: true);

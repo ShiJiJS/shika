@@ -78,7 +78,72 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
   );
   bool showingTagResults = false;
   MediaKind get kind => kinds[widget.destination] ?? MediaKind.video;
+  LibraryZone get zone => widget.repository.zone;
   bool get pack => kind == MediaKind.pack;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.repository.activeZone.addListener(_zoneChanged);
+    widget.repository.zoneCatalogCounts.addListener(_zoneCountsChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.repository.activeZone.removeListener(_zoneChanged);
+    widget.repository.zoneCatalogCounts.removeListener(_zoneCountsChanged);
+    super.dispose();
+  }
+
+  void _zoneChanged() {
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
+    endSelection();
+    setState(() => showingTagResults = false);
+  }
+
+  void _zoneCountsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Widget _zoneSwitcher(PaperPalette p) {
+    final inboxTotal =
+        widget.repository.zoneCatalogCounts.value?[LibraryZone.inbox]?.total;
+    Widget item(LibraryZone target, String label) {
+      final selected = zone == target;
+      return InkWell(
+        key: Key('zone-switch-${target.name}'),
+        onTap: () => widget.repository.setActiveZone(target),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? p.soft : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: selected ? p.olive : p.line),
+          ),
+          child: Text(
+            target == LibraryZone.inbox && inboxTotal != null && inboxTotal > 0
+                ? '$label $inboxTotal'
+                : label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected ? p.ink : p.muted,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        item(LibraryZone.library, '主库'),
+        const SizedBox(width: 6),
+        item(LibraryZone.inbox, '待筛选'),
+      ],
+    );
+  }
   int get index => switch (widget.destination) {
     'settings' => 8,
     'recent' => pack ? 7 : 6,
@@ -202,9 +267,12 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                 MediaLayout.toolbar(context);
     final title = switch (widget.destination) {
       'settings' => '设置',
-      'recent' => '最近看过',
-      'tags' => showingTagResults ? '标签结果' : '标签',
-      _ => '媒体库',
+      'recent' => zone == LibraryZone.inbox ? '最近看过（待筛选）' : '最近看过',
+      'tags' =>
+        showingTagResults
+            ? '标签结果'
+            : (zone == LibraryZone.inbox ? '标签（待筛选）' : '标签'),
+      _ => zone == LibraryZone.inbox ? '待筛选区' : '媒体库',
     };
     bool active(int slot) => widget.active && index == slot;
     return PopScope<void>(
@@ -298,6 +366,20 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                         ),
                       ),
                     ),
+                    if (!selecting &&
+                        widget.destination == 'library' &&
+                        widget.repository.hasInboxZone)
+                      _zoneSwitcher(p),
+                    if (!selecting &&
+                        (widget.destination == 'tags' ||
+                            widget.destination == 'recent') &&
+                        zone == LibraryZone.inbox)
+                      TextButton(
+                        key: const Key('zone-return-library'),
+                        onPressed: () =>
+                            widget.repository.setActiveZone(LibraryZone.library),
+                        child: const Text('回主库'),
+                      ),
                     if (widget.destination == 'tags' && !showingTagResults)
                       iconAction(
                         '新建${pack ? '图包' : '视频'}标签',
@@ -473,14 +555,18 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                       const Icon(Icons.folder_outlined, size: 40),
                       const SizedBox(height: 18),
                       Text(
-                        widget.repository.snapshot.roots.isEmpty
+                        zone == LibraryZone.inbox
+                            ? '待筛选区还是空的'
+                            : widget.repository.snapshot.roots.isEmpty
                             ? '媒体库准备好了'
                             : '媒体库还是空的',
                         style: Paper.of(context).title.copyWith(fontSize: 23),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        widget.repository.snapshot.roots.isEmpty
+                        zone == LibraryZone.inbox
+                            ? '把待筛选的视频或图包目录扫描进来，或先切回主库浏览。'
+                            : widget.repository.snapshot.roots.isEmpty
                             ? '添加视频或图包目录，扫描后就能在这里浏览。'
                             : '检查媒体目录和扫描进度，或添加其他目录。',
                         textAlign: TextAlign.center,
@@ -511,7 +597,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     key: libraryVideo,
                     repository: widget.repository,
                     preferences: widget.preferences,
-                    entry: initialLibrary,
+                    entry: initialLibrary.copyWith(zone: zone),
                     onSelectionChanged: selectionChanged,
                     active: active(0),
                     defaultOrder: widget.defaultOrder,
@@ -520,7 +606,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     key: libraryPack,
                     onResumeReading: resumePack,
                     repository: widget.repository,
-                    entry: PackBrowseContext(),
+                    entry: PackBrowseContext(zone: zone),
                     onSelectionChanged: selectionChanged,
                     active: active(1),
                   ),
@@ -529,6 +615,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     repository: widget.repository,
                     kind: MediaKind.video,
                     active: active(2),
+                    zone: zone,
                     initial: saved?.source == BrowseSource.tags
                         ? saved!.query.tags
                         : const {},
@@ -537,6 +624,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                         query: VideoQuery(tags: tags),
                         source: BrowseSource.tags,
                         sort: VideoSort.name,
+                        zone: zone,
                       );
                       showingTagResults = true;
                     }),
@@ -546,10 +634,12 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     repository: widget.repository,
                     kind: MediaKind.pack,
                     active: active(3),
+                    zone: zone,
                     onView: (tags) => setState(() {
                       tagResultsPack = PackBrowseContext(
                         query: PackQuery(tags: tags),
                         source: BrowseSource.tags,
+                        zone: zone,
                       );
                       showingTagResults = true;
                     }),
@@ -558,7 +648,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     key: tagsVideo,
                     repository: widget.repository,
                     preferences: widget.preferences,
-                    entry: tagResultsVideo,
+                    entry: tagResultsVideo.copyWith(zone: zone),
                     onSelectionChanged: selectionChanged,
                     active: active(4),
                     defaultOrder: widget.defaultOrder,
@@ -567,7 +657,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     key: tagsPack,
                     onResumeReading: resumePack,
                     repository: widget.repository,
-                    entry: tagResultsPack,
+                    entry: tagResultsPack.copyWith(zone: zone),
                     onSelectionChanged: selectionChanged,
                     active: active(5),
                   ),
@@ -575,7 +665,7 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     key: recentVideo,
                     repository: widget.repository,
                     preferences: widget.preferences,
-                    entry: initialRecent,
+                    entry: initialRecent.copyWith(zone: zone),
                     onSelectionChanged: selectionChanged,
                     active: active(6),
                     defaultOrder: widget.defaultOrder,
@@ -584,7 +674,10 @@ class _MediaWorkspaceState extends State<MediaWorkspace> {
                     key: recentPack,
                     onResumeReading: resumePack,
                     repository: widget.repository,
-                    entry: PackBrowseContext(source: BrowseSource.recent),
+                    entry: PackBrowseContext(
+                      source: BrowseSource.recent,
+                      zone: zone,
+                    ),
                     onSelectionChanged: selectionChanged,
                     active: active(7),
                   ),

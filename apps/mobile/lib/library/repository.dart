@@ -126,6 +126,30 @@ abstract class LibraryRepository extends ChangeNotifier {
   final ValueNotifier<String?> scanStatus = ValueNotifier(null);
   final libraryPreparation = ValueNotifier(const LibraryPreparation());
   final catalogCounts = ValueNotifier<MediaCatalogCounts?>(null);
+  final ValueNotifier<LibraryZone> activeZone = ValueNotifier(
+    LibraryZone.library,
+  );
+  LibraryZone get zone => activeZone.value;
+  final ValueNotifier<Map<LibraryZone, MediaCatalogCounts>?> zoneCatalogCounts =
+      ValueNotifier(null);
+  bool get hasInboxZone =>
+      capabilities.rootZones &&
+      (snapshot.roots.any((r) => r.zone == LibraryZone.inbox) ||
+          (zoneCatalogCounts.value?[LibraryZone.inbox]?.total ?? 0) > 0);
+  void setActiveZone(LibraryZone next) {
+    if (next == activeZone.value) return;
+    activeZone.value = next;
+    cancelVideoRead();
+    cancelFolderRead();
+    cancelTrashRead();
+    cancelVideoTagRead();
+    cancelPackRead();
+    cancelPackTagRead();
+    cancelPackDirectoryRead();
+    catalogCounts.value = zoneCatalogCounts.value?[next];
+    notifyListeners();
+  }
+
   Future<void> refreshCatalogCounts() async {}
   Future<void> requestScan() => refresh();
   Future<void> requestRootScan(String rootId) =>
@@ -149,6 +173,8 @@ abstract class LibraryRepository extends ChangeNotifier {
     scanStatus.dispose();
     libraryPreparation.dispose();
     catalogCounts.dispose();
+    activeZone.dispose();
+    zoneCatalogCounts.dispose();
     backupStatus.dispose();
     fileStatus.dispose();
     super.dispose();
@@ -260,9 +286,12 @@ abstract class LibraryRepository extends ChangeNotifier {
       .where((video) => video.status == VideoStatus.trash)
       .length;
   Future<VideoPage> loadTrash({int offset = 0, int limit = 24}) async {
-    final items = snapshot.videos
-        .where((v) => v.status == VideoStatus.trash)
-        .toList();
+    final items = snapshot.videos.where((v) {
+      if (v.status != VideoStatus.trash) return false;
+      if (!capabilities.rootZones) return true;
+      final root = snapshot.roots.where((r) => r.id == v.rootId).firstOrNull;
+      return root == null || root.zone == zone;
+    }).toList();
     return VideoPage(
       items: items.skip(offset).take(limit),
       total: items.length,

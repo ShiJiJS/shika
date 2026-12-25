@@ -19,6 +19,7 @@ class _MediaRootSheetState extends State<MediaRootSheet> {
   late final path = TextEditingController(text: widget.root?.path ?? '');
   late final Object connection;
   late MediaKind kind = widget.root?.kind ?? MediaKind.video;
+  late LibraryZone zone = widget.root?.zone ?? LibraryZone.library;
   late bool enabled = widget.root?.enabled ?? true;
   bool saving = false;
   String error = '';
@@ -64,6 +65,7 @@ class _MediaRootSheetState extends State<MediaRootSheet> {
           title,
           input.length > 1 ? input.replaceAll(RegExp(r'/+$'), '') : input,
           kind: kind,
+          zone: zone,
           enabled: enabled,
         ),
       );
@@ -138,6 +140,34 @@ class _MediaRootSheetState extends State<MediaRootSheet> {
         ),
         if (widget.root != null && error.isEmpty)
           note('已有内容的目录不能直接更改类型，请新建正确类型的接入目录。'),
+        if (widget.repository.capabilities.rootZones)
+          PaperSettingRow(
+            label: '归属区域',
+            child: PaperDropdownButtonFormField<LibraryZone>(
+              key: const Key('root-zone'),
+              initialValue: zone,
+              isExpanded: true,
+              isDense: false,
+              alignment: AlignmentDirectional.centerEnd,
+              decoration: PaperSettingRow.decoration,
+              items: [
+                for (final value in LibraryZone.values)
+                  DropdownMenuItem(
+                    key: Key('root-zone-${value.name}'),
+                    value: value,
+                    child: Text(value == LibraryZone.library ? '主库' : '待筛选区'),
+                  ),
+              ],
+              onChanged: saving
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        FocusScope.of(context).unfocus();
+                        setState(() => zone = value);
+                      }
+                    },
+            ),
+          ),
         SwitchListTile(
           key: const Key('root-enabled'),
           contentPadding: EdgeInsets.zero,

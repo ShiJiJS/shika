@@ -21,11 +21,13 @@ class TagCatalogPage extends StatefulWidget {
     required this.active,
     required this.onView,
     this.initial = const {},
+    this.zone = LibraryZone.library,
   });
   final LibraryRepository repository;
   final MediaKind kind;
   final bool active;
   final Set<String> initial;
+  final LibraryZone zone;
   final void Function(Set<String>) onView;
   @override
   State<TagCatalogPage> createState() => TagCatalogPageState();
@@ -59,6 +61,22 @@ class TagCatalogPageState extends State<TagCatalogPage> {
   @override
   void didUpdateWidget(TagCatalogPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.zone != widget.zone) {
+      generation++;
+      countGeneration++;
+      selected.clear();
+      tags = [];
+      total = 0;
+      matching = null;
+      loadedSearch = null;
+      error = '';
+      if (widget.active) {
+        scheduleLoad();
+      } else {
+        loading = false;
+      }
+      return;
+    }
     if (oldWidget.active != widget.active) {
       if (widget.active) {
         scheduleLoad();

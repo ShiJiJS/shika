@@ -57,7 +57,14 @@ class _PackTrashPageState extends State<PackTrashPage> {
   @override
   void initState() {
     super.initState();
+    widget.repository.activeZone.addListener(_zoneChanged);
     open();
+  }
+
+  void _zoneChanged() {
+    if (!mounted || _session == null) return;
+    session.selection.cancel(clear: true);
+    if (widget.active) unawaited(session.load());
   }
 
   void open() {
@@ -840,6 +847,7 @@ class _PackTrashPageState extends State<PackTrashPage> {
 
   @override
   void dispose() {
+    widget.repository.activeZone.removeListener(_zoneChanged);
     _session?.removeListener(changed);
     _session?.dispose();
     search.dispose();

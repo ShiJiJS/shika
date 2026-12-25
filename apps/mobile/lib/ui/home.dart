@@ -151,7 +151,7 @@ class _LibraryHomeState extends State<LibraryHome> {
     'settings': '设置',
     'roots': '媒体目录',
     'scan': '扫描进度与问题',
-    'trash': '回收站',
+    'trash': repo.zone == LibraryZone.inbox ? '回收站（待筛选）' : '回收站',
     'backup': '备份与恢复',
     'tasks': '操作任务',
     'connection': data.connected ? '服务器连接' : '连接',
@@ -186,6 +186,7 @@ class _LibraryHomeState extends State<LibraryHome> {
     _browsing.addListener(changed);
     _library.addListener(libraryChanged);
     repo.libraryPreparation.addListener(preparationChanged);
+    repo.activeZone.addListener(_zoneChanged);
     libraryScroll.addListener(loadNearBottom);
     previousScope = jsonEncode(data.query.toJson());
     restoreEntryForConnection();
@@ -278,6 +279,19 @@ class _LibraryHomeState extends State<LibraryHome> {
 
   void preparationChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _zoneChanged() {
+    if (!mounted) return;
+    trashGeneration++;
+    repo.cancelTrashRead();
+    setState(() {
+      selected = {};
+      trashItems = [];
+      trashTotal = 0;
+      trashError = '';
+    });
+    if (page == 'trash') unawaited(loadTrash());
   }
 
   void loadNearBottom() {
@@ -542,6 +556,7 @@ class _LibraryHomeState extends State<LibraryHome> {
     _browsing.removeListener(changed);
     _browsing.dispose();
     repo.libraryPreparation.removeListener(preparationChanged);
+    repo.activeZone.removeListener(_zoneChanged);
     libraryScroll.dispose();
     videoSearch.dispose();
     super.dispose();
@@ -1602,8 +1617,11 @@ class _LibraryHomeState extends State<LibraryHome> {
     final available = facts.available ?? root.available;
     final separateDate =
         MediaLayout.largeText(context) && label == '可访问 · ${root.lastScan}';
+    final zoneLabel = repo.capabilities.rootZones
+        ? '${root.zone == LibraryZone.inbox ? '待筛选区' : '主库'} · '
+        : '';
     return Text(
-      '${root.kind == MediaKind.video ? '视频' : '图包'} · ${root.enabled ? '已启用 · ' : ''}${separateDate ? '可访问\n${root.lastScan}' : label}',
+      '$zoneLabel${root.kind == MediaKind.video ? '视频' : '图包'} · ${root.enabled ? '已启用 · ' : ''}${separateDate ? '可访问\n${root.lastScan}' : label}',
       style: TextStyle(
         fontSize: 12,
         height: 1.7,
@@ -2509,7 +2527,10 @@ class _LibraryHomeState extends State<LibraryHome> {
           ),
         ],
       ),
-      for (final r in data.roots)
+      for (final r in [
+        ...data.roots.where((r) => r.zone == LibraryZone.library),
+        ...data.roots.where((r) => r.zone == LibraryZone.inbox),
+      ])
         Container(
           key: Key('root-${r.id}'),
           padding: const EdgeInsets.symmetric(vertical: 13),

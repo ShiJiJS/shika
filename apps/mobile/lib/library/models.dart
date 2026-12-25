@@ -2,6 +2,8 @@ import 'dart:convert';
 
 enum MediaKind { video, pack }
 
+enum LibraryZone { library, inbox }
+
 enum BrowseSource { library, tags, recent }
 
 enum VideoSort { path, name, newest, recent }
@@ -53,6 +55,8 @@ class ServiceCapabilities {
       managementHistory && values.contains('management_purge_history');
   final Set<String> values;
   bool get typedRoots => values.contains('typed_roots');
+  bool get rootZones => values.contains('root_zones');
+  bool get inboxPromote => values.contains('inbox_promote');
   bool get rootScanProgress => values.contains('root_scan_progress');
   bool get scopedScans => values.contains('scoped_scans');
   bool get packPresentation => values.contains('pack_presentation');
@@ -88,6 +92,7 @@ enum VideoStatus { available, missing, trash }
 class MediaCatalogCounts {
   const MediaCatalogCounts(this.videos, this.packs);
   final int videos, packs;
+  int get total => videos + packs;
   static MediaCatalogCounts? fromLibraryState(Map<String, dynamic> data) {
     final media = data['media'];
     if (media is! Map) return null;
@@ -98,6 +103,19 @@ class MediaCatalogCounts {
       return null;
     }
     return MediaCatalogCounts(videos, packs);
+  }
+
+  static Map<LibraryZone, MediaCatalogCounts>? zonesFromLibraryState(
+    Map<String, dynamic> data,
+  ) {
+    final raw = data['zones'];
+    if (raw is! Map) return null;
+    final lib = raw['library'], inbox = raw['inbox'];
+    if (lib is! Map || inbox is! Map) return null;
+    final libCounts = fromLibraryState(Map<String, dynamic>.from(lib));
+    final inboxCounts = fromLibraryState(Map<String, dynamic>.from(inbox));
+    if (libCounts == null || inboxCounts == null) return null;
+    return {LibraryZone.library: libCounts, LibraryZone.inbox: inboxCounts};
   }
 
   int forKind(MediaKind kind) => kind == MediaKind.video ? videos : packs;
@@ -297,6 +315,7 @@ class MediaRoot {
     this.path, {
     this.available = true,
     this.kind = MediaKind.video,
+    this.zone = LibraryZone.library,
     this.enabled = true,
     this.lastScan = '今天 09:20',
     this.directoryId = '',
@@ -306,12 +325,14 @@ class MediaRoot {
   final String? error;
   final bool available, enabled;
   final MediaKind kind;
+  final LibraryZone zone;
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'path': path,
     'available': available,
     'kind': kind.name,
+    'zone': zone.name,
     'enabled': enabled,
     'lastScan': lastScan,
     'directoryId': directoryId,
@@ -323,6 +344,7 @@ class MediaRoot {
     j['path'],
     available: j['available'],
     kind: j['kind'] == 'pack' ? MediaKind.pack : MediaKind.video,
+    zone: j['zone'] == 'inbox' ? LibraryZone.inbox : LibraryZone.library,
     enabled: j['enabled'] as bool? ?? true,
     lastScan: j['lastScan'],
     directoryId: j['directoryId'] ?? '',

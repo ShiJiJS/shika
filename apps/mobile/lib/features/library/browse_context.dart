@@ -13,6 +13,7 @@ class VideoBrowseContext {
     this.search = '',
     this.source = BrowseSource.library,
     this.sort = VideoSort.path,
+    this.zone = LibraryZone.library,
     this.scrollOffset = 0,
     this.scrollAnchor,
     this.scrollIndex = 0,
@@ -23,6 +24,7 @@ class VideoBrowseContext {
   final String search;
   final BrowseSource source;
   final VideoSort sort;
+  final LibraryZone zone;
   VideoEntryScope get entry =>
       VideoEntryScope(query: query, search: search, source: source, sort: sort);
   final double scrollOffset;
@@ -32,6 +34,7 @@ class VideoBrowseContext {
   MediaKind get kind => MediaKind.video;
 
   String get queryKey => jsonEncode([
+    zone.name,
     source.name,
     sort.name,
     query.folder,
@@ -47,6 +50,7 @@ class VideoBrowseContext {
     String? search,
     BrowseSource? source,
     VideoSort? sort,
+    LibraryZone? zone,
     double? scrollOffset,
     String? scrollAnchor,
     int? scrollIndex,
@@ -56,6 +60,7 @@ class VideoBrowseContext {
     search: search ?? this.search,
     source: source ?? this.source,
     sort: sort ?? this.sort,
+    zone: zone ?? this.zone,
     scrollOffset: scrollOffset ?? this.scrollOffset,
     scrollAnchor: scrollAnchor ?? this.scrollAnchor,
     scrollIndex: scrollIndex ?? this.scrollIndex,
@@ -70,6 +75,7 @@ class PackBrowseContext {
   PackBrowseContext({
     PackQuery? query,
     BrowseSource? source,
+    this.zone = LibraryZone.library,
     this.scrollOffset = 0,
     this.scrollAnchor,
     this.scrollIndex = 0,
@@ -78,16 +84,18 @@ class PackBrowseContext {
            ? query ?? PackQuery()
            : (query ?? PackQuery()).copy(source: source);
   final PackQuery query;
+  final LibraryZone zone;
   BrowseSource get source => query.source;
   final double scrollOffset;
   final String? scrollAnchor;
   final int scrollIndex;
   final double scrollInset;
   MediaKind get kind => MediaKind.pack;
-  String get queryKey => jsonEncode([source.name, query.toJson()]);
+  String get queryKey => jsonEncode([zone.name, source.name, query.toJson()]);
   PackBrowseContext copyWith({
     PackQuery? query,
     BrowseSource? source,
+    LibraryZone? zone,
     double? scrollOffset,
     String? scrollAnchor,
     int? scrollIndex,
@@ -95,6 +103,7 @@ class PackBrowseContext {
   }) => PackBrowseContext(
     query: query ?? this.query,
     source: source ?? this.source,
+    zone: zone ?? this.zone,
     scrollOffset: scrollOffset ?? this.scrollOffset,
     scrollAnchor: scrollAnchor ?? this.scrollAnchor,
     scrollIndex: scrollIndex ?? this.scrollIndex,
