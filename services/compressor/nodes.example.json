@@ -1,0 +1,33 @@
+{
+  "nodes": [
+    {
+      "id": "node-a",
+      "label": "CPU Node A",
+      "host": "10.0.0.10",
+      "port": 22,
+      "user": "encoder",
+      "dockerCmd": "docker",
+      "needsSeccompUnconfined": false,
+      "hasGpu": false,
+      "cpus": 16,
+      "memory": "16g",
+      "packMemory": "12g",
+      "vmafThreads": 8
+    },
+    {
+      "id": "node-gpu",
+      "label": "GPU Node",
+      "host": "10.0.0.20",
+      "port": 22,
+      "user": "encoder",
+      "dockerCmd": "docker",
+      "needsSeccompUnconfined": false,
+      "hasGpu": true,
+      "cpuRuntimeRunc": true,
+      "cpus": 16,
+      "memory": "12g",
+      "packMemory": "10g",
+      "vmafThreads": 8
+    }
+  ]
+}

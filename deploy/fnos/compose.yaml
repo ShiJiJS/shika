@@ -14,6 +14,7 @@ services:
       VV_MEDIA_STREAMS: "3"
       VV_BACKUP_MAX_BYTES: "33554432"
       VV_LEGACY_PURGE_PREVIEWS: "false"
+      VV_IMAGE_PROBE_MEMORY_MB: "${SHIKA_IMAGE_PROBE_MEMORY_MB:-2560}"
     volumes:
       - type: bind
         source: ${SHIKA_DEPLOY_DIR:?Set the deployment directory}/data
@@ -28,6 +29,13 @@ services:
       - type: bind
         source: ${SHIKA_PACK_DIR:?Set the image pack directory}
         target: /packs-cos
+      # Optional inbox zone mounts (enable matching entries in config/mounts.json):
+      # - type: bind
+      #   source: ${SHIKA_INBOX_VIDEO_DIR}/videos
+      #   target: /inbox-media
+      # - type: bind
+      #   source: ${SHIKA_INBOX_PACK_DIR}/packs
+      #   target: /inbox-packs
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -35,9 +43,82 @@ services:
     security_opt: [no-new-privileges:true]
     init: true
     restart: unless-stopped
-    mem_limit: 768m
-    cpus: 1.5
-    pids_limit: 128
+    mem_limit: 3g
+    cpus: 2.0
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  compressor:
+    profiles: ["compressor"]
+    image: ${SHIKA_COMPRESSOR_IMAGE:-shika-compressor:1.0.4}
+    container_name: shika-compressor
+    user: "${SHIKA_UID:-1000}:${SHIKA_GID:-1000}"
+    ports:
+      - "${SHIKA_BIND_ADDRESS:?Set the NAS LAN address}:${SHIKA_COMPRESSOR_PORT:-8762}:8762"
+    environment:
+      PORT: "8762"
+      HOST: "0.0.0.0"
+      TZ: "Asia/Shanghai"
+      DATA_DIR: "/data"
+      NODES_FILE: "/config/nodes.json"
+      SSH_KEY: "/keys/shika_encoder_ed25519"
+      NAS_RO_ROOT: "/nas"
+      NAS_HOST_PREFIX: "${SHIKA_NAS_ROOT:-/vol1/1000}"
+      OUT_VIDEO_ROOT: "/shika_work/video-compressed"
+      OUT_PACKS_ROOT: "/shika_work/packs-compressed"
+      OUT_VIDEO_HOST: "${SHIKA_COMPRESS_WORK_DIR}/video-compressed"
+      OUT_PACKS_HOST: "${SHIKA_COMPRESS_WORK_DIR}/packs-compressed"
+      PENDING_CLEANUP_ROOT: "/shika_work/pending-cleanup"
+      PENDING_CLEANUP_HOST: "${SHIKA_COMPRESS_WORK_DIR}/pending-cleanup"
+      TMP_ROOT: "/shika_work/_tmp"
+      SHIKA_API_URL: "http://server:8760"
+      LIB_VIDEO_DIR: "/media"
+      LIB_PACKS_DIR: "/packs-cos"
+      INBOX_VIDEO_DIR: "/inbox/videos"
+      INBOX_PACKS_DIR: "/inbox/packs"
+      INBOX_VIDEO_REL: "${SHIKA_INBOX_VIDEO_REL:-}"
+      INBOX_PACKS_REL: "${SHIKA_INBOX_PACKS_REL:-}"
+      COMPRESS_WORK_REL: "${SHIKA_COMPRESS_WORK_REL:-}"
+      ARCHIVE_ROOT_REL: "${SHIKA_ARCHIVE_ROOT_REL:-}"
+      TEMP_DOWNLOAD_REL: "${SHIKA_TEMP_DOWNLOAD_REL:-}"
+    volumes:
+      - type: bind
+        source: ${SHIKA_DEPLOY_DIR:?Set the deployment directory}/compressor/data
+        target: /data
+      - type: bind
+        source: ${SHIKA_DEPLOY_DIR}/compressor/nodes.json
+        target: /config/nodes.json
+        read_only: true
+      - type: bind
+        source: ${SHIKA_DEPLOY_DIR}/compressor/keys
+        target: /keys
+        read_only: true
+      - type: bind
+        source: ${SHIKA_NAS_ROOT:-/vol1/1000}
+        target: /nas
+      - type: bind
+        source: ${SHIKA_COMPRESS_WORK_DIR:?Set the compression workspace directory}
+        target: /shika_work
+      - type: bind
+        source: ${SHIKA_VIDEO_DIR:?Set the video directory}
+        target: /media
+      - type: bind
+        source: ${SHIKA_PACK_DIR:?Set the image pack directory}
+        target: /packs-cos
+      - type: bind
+        source: ${SHIKA_INBOX_DIR:?Set the inbox directory}
+        target: /inbox
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 256
     logging:
       driver: json-file
       options:

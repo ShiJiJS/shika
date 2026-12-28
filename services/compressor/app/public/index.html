@@ -1,0 +1,2973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>拾刻 · 媒体压缩中心</title>
+<style>
+  :root {
+    /* Shika Paper Palette — Light (derived from apps/mobile/lib/ui/paper.dart) */
+    --bg: #faf8f3;
+    --bg-elevated: #ffffff;
+    --bg-soft: #eef1e7;
+    --bg-hover: #e5eadb;
+    --bg-active: #dce3cf;
+    --line: #dce0d4;
+    --line-strong: #c5ccbc;
+
+    --ink: #252e26;
+    --ink-2: #465243;
+    --muted: #535f4d;
+    --placeholder: #55614e;
+
+    --olive: #43573b;
+    --olive-hover: #35472e;
+    --olive-ink: #ffffff;
+    --olive-text: #3a4f33;
+    --olive-soft: #e6ecdc;
+
+    --brand-mark-bg: #173c30;
+    --brand-mark-fg: #f5f2e8;
+
+    --warn: #8a5210;
+    --warn-soft: #f7eedb;
+    --danger: #8f3f36;
+    --danger-hover: #75312a;
+    --danger-soft: #f6e6e3;
+
+    --bar-track: #e3e7dc;
+    --bar-fill: #4c6244;
+    --bar-done: #43573b;
+    --bar-skip: #b7bfb0;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+
+    --shadow-float: 0 14px 36px rgba(23, 36, 26, 0.14), 0 2px 8px rgba(23, 36, 26, 0.06);
+    --shadow-pop: 0 10px 26px rgba(23, 36, 26, 0.12), 0 1px 4px rgba(23, 36, 26, 0.06);
+
+    --font-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", Georgia, serif;
+    --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    color-scheme: light;
+  }
+
+  [data-theme="dark"] {
+    /* Shika Paper Palette — Dark (derived from apps/mobile/lib/ui/paper.dart) */
+    --bg: #141914;
+    --bg-elevated: #1b221b;
+    --bg-soft: #212a21;
+    --bg-hover: #2a352a;
+    --bg-active: #324032;
+    --line: #2d382d;
+    --line-strong: #3e4d3e;
+
+    --ink: #e4e9df;
+    --ink-2: #bcc6b5;
+    --muted: #98a491;
+    --placeholder: #94a08e;
+
+    --olive: #a8be96;
+    --olive-hover: #b9cca8;
+    --olive-ink: #141914;
+    --olive-text: #b7cca6;
+    --olive-soft: #243023;
+
+    --brand-mark-bg: #1e4b3c;
+    --brand-mark-fg: #f3f0e6;
+
+    --warn: #e5b869;
+    --warn-soft: #2f2718;
+    --danger: #f0a396;
+    --danger-hover: #f5b6ab;
+    --danger-soft: #36211e;
+
+    --bar-track: #263026;
+    --bar-fill: #a8be96;
+    --bar-done: #9cb588;
+    --bar-skip: #4e5b4d;
+
+    --shadow-float: 0 18px 44px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-pop: 0 12px 30px rgba(0, 0, 0, 0.42), 0 1px 4px rgba(0, 0, 0, 0.25);
+
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .num, .tabular { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--font-mono); }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  .ico {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: -2px;
+  }
+  .ico-sm { width: 13px; height: 13px; }
+
+  /* ---------- Top Utility Bar (Single Row, Full Width) ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: var(--brand-mark-bg);
+    color: var(--brand-mark-fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .brand-text {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .brand-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+
+  /* Wrapping Task Switcher Strip below topbar — every task stays visible and clickable */
+  .task-strip {
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .task-strip:has(.task-nav:empty) { display: none; }
+  .task-nav {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 8px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .task-pill {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    max-width: 100%;
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+  }
+  .task-pill:hover { background: var(--bg-soft); color: var(--ink); border-color: var(--line-strong, var(--line)); }
+  .task-pill.active {
+    background: var(--olive-soft);
+    border-color: var(--olive);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .task-pill-pct {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .task-pill.active .task-pill-pct { color: var(--olive-text); }
+
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Compact node status trigger in topbar */
+  .popover-anchor {
+    position: relative;
+  }
+  .node-trigger {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+    transition: background-color 140ms var(--ease);
+  }
+  .node-trigger:hover { background: var(--bg-soft); }
+  .node-brief {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .node-brief strong { color: var(--ink); font-weight: 600; }
+  .node-brief .run { color: var(--olive-text); font-weight: 600; }
+  .node-brief .off { color: var(--danger); font-weight: 600; }
+
+  .popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    width: 340px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-pop);
+    padding: 12px 14px;
+    z-index: 80;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .popover.open { display: flex; }
+  .pop-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pop-node-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 0;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .pop-node-row:first-of-type { border-top: none; padding-top: 2px; }
+  .pop-actions {
+    display: flex;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .menu-pop {
+    width: 188px;
+    padding: 6px;
+    gap: 2px;
+  }
+  .menu-item {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .menu-item:hover:not(:disabled) { background: var(--bg-soft); }
+  .menu-item:disabled { color: var(--muted); cursor: not-allowed; }
+  .menu-item.danger { color: var(--danger); }
+  .menu-item.danger:hover:not(:disabled) { background: var(--danger-soft); }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    appearance: none;
+    border: none;
+    background: var(--bg-soft);
+    color: var(--ink);
+    border-radius: var(--radius-sm);
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background-color 120ms var(--ease), color 120ms var(--ease);
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-hover); }
+  .btn:active:not(:disabled) { background: var(--bg-active); }
+  .btn:disabled { background: var(--bg-soft); color: var(--muted); cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--olive);
+    color: var(--olive-ink);
+    font-weight: 500;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--olive-hover); }
+  .btn-primary:disabled { background: var(--bg-soft); color: var(--muted); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-2);
+    padding: 0 9px;
+  }
+  .btn-ghost:hover:not(:disabled) { background: var(--bg-soft); color: var(--ink); }
+  .btn-ghost:disabled { background: transparent; color: var(--muted); }
+
+  .btn-warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .btn-warn:hover:not(:disabled) { filter: brightness(0.96); }
+
+  .btn-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+  .btn-danger:hover:not(:disabled) { filter: brightness(0.96); }
+
+  .btn-danger-solid {
+    background: var(--danger);
+    color: #ffffff;
+  }
+  .btn-danger-solid:hover:not(:disabled) { background: var(--danger-hover); }
+
+  .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+  .btn-icon { width: 32px; height: 32px; padding: 0; }
+
+  /* ---------- Alert Banner ---------- */
+  .win-banner {
+    background: var(--warn-soft);
+    border-bottom: 1px solid var(--line);
+    color: var(--warn);
+    font-size: 13px;
+    display: none;
+  }
+  .win-banner-inner {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 8px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* ---------- Asymmetric 2-Column Workbench (Main Flow + Sticky Right Monitor) ---------- */
+  .workbench {
+    max-width: 1560px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 396px;
+    min-height: calc(100vh - 55px);
+    align-items: start;
+  }
+
+  /* Left Main Column — Single primary scroll surface */
+  .main-pane {
+    padding: 20px 28px 40px 24px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Right Sticky Companion Rail — Live Monitor / Strategy / Item Detail */
+  .rail {
+    position: sticky;
+    top: 55px;
+    height: calc(100vh - 55px);
+    border-left: 1px solid var(--line);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .rail-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 16px 0;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .rail-tab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 10px 10px;
+    cursor: pointer;
+    position: relative;
+    white-space: nowrap;
+    transition: color 140ms var(--ease);
+  }
+  .rail-tab:hover { color: var(--ink); }
+  .rail-tab.active {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rail-tab.active::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 2px;
+    background: var(--olive);
+  }
+  .rail-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  /* ---------- Task Header + Quantified Overview Strip ---------- */
+  .task-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .task-head-left { min-width: 0; flex: 1; }
+  .task-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .task-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+  }
+  .task-submeta {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .strategy-inline {
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .inline-btn {
+    appearance: none;
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--olive-text);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .inline-btn:hover { color: var(--ink); }
+
+  .task-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  /* Unified Judgment Band: Core KPIs + Tier Composition Chart (1 subtle tonal surface) */
+  .judgment-band {
+    background: var(--bg-soft);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: center;
+  }
+  .kpi-cluster {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .kpi-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .kpi-k {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .kpi-v {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-v .unit {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--muted);
+    margin-left: 2px;
+  }
+  .kpi-v.olive {
+    font-size: 26px;
+    font-weight: 500;
+    color: var(--olive-text);
+  }
+  .kpi-d {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Tier Composition Visual — anti-rainbow: neutral track, olive completed, muted skipped */
+  .tier-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    border-left: 1px solid var(--line);
+    padding-left: 22px;
+  }
+  .tier-chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .tier-bar-row {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 118px;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    border-radius: 4px;
+    transition: background-color 120ms var(--ease);
+  }
+  .tier-bar-row:hover { background: var(--bg-hover); }
+  .tier-bar-row.selected-tier { background: var(--bg-active); }
+  .tier-bar-lbl {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    font-family: var(--font-mono);
+  }
+  .tier-seg-track {
+    height: 7px;
+    border-radius: 99px;
+    background: var(--bar-track);
+    overflow: hidden;
+    display: flex;
+  }
+  .tier-seg-done { background: var(--bar-done); height: 100%; transition: width 260ms var(--ease); }
+  .tier-seg-skip { background: var(--bar-skip); height: 100%; transition: width 260ms var(--ease); }
+  .tier-bar-num {
+    font-size: 12px;
+    color: var(--ink-2);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ---------- Queue Section (Full Height in Main Pane — No Nested Scroll Box) ---------- */
+  .queue-toolbar {
+    position: sticky;
+    top: 54px;
+    z-index: 20;
+    background: var(--bg);
+    padding: 6px 0 10px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .filter-tabs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .ftab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 120ms var(--ease), color 120ms var(--ease);
+  }
+  .ftab:hover { background: var(--bg-soft); color: var(--ink); }
+  .ftab.active {
+    background: var(--olive-soft);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .ftab-n {
+    margin-left: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ftab.active .ftab-n { color: var(--olive-text); }
+
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tier-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--olive-text);
+    background: var(--olive-soft);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+  }
+  .tier-filter-chip button {
+    border: none;
+    background: none;
+    padding: 0 2px;
+    cursor: pointer;
+    color: inherit;
+    font-weight: 600;
+  }
+
+  .search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .search-wrap .ico {
+    position: absolute;
+    left: 10px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 236px;
+    height: 32px;
+    padding: 0 28px 0 32px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+    color: var(--ink);
+    font-size: 13px;
+    transition: background-color 140ms var(--ease);
+  }
+  .search-input::placeholder { color: var(--placeholder); opacity: 1; }
+  .search-input:focus { background: var(--bg-hover); }
+  .kbd-hint {
+    position: absolute;
+    right: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  thead th.r, tbody td.r { text-align: right; }
+  tbody tr {
+    cursor: pointer;
+    transition: background-color 100ms var(--ease);
+  }
+  tbody td {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: var(--bg-soft); }
+  tbody tr.row-selected { background: var(--olive-soft); }
+
+  .col-tier {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    width: 44px;
+    white-space: nowrap;
+  }
+  .col-title {
+    min-width: 220px;
+    max-width: 440px;
+  }
+  .row-name {
+    font-weight: 500;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-sub {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .col-size {
+    white-space: nowrap;
+    width: 204px;
+  }
+  .size-line {
+    font-size: 12.5px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .size-orig { color: var(--muted); }
+  .size-ratio-bar {
+    margin-top: 4px;
+    height: 3px;
+    width: 100%;
+    max-width: 140px;
+    margin-left: auto;
+    border-radius: 99px;
+    background: var(--bar-track);
+    overflow: hidden;
+  }
+  .size-ratio-fill {
+    height: 100%;
+    background: var(--bar-done);
+    border-radius: 99px;
+  }
+
+  .col-status {
+    white-space: nowrap;
+    width: 88px;
+  }
+  .st-pending { color: var(--muted); font-size: 12px; }
+  .st-running { color: var(--olive-text); font-weight: 600; font-size: 12px; }
+  .st-done { color: var(--ink-2); font-weight: 500; font-size: 12px; }
+  .st-skipped { color: var(--muted); font-size: 12px; }
+  .st-failed { color: var(--danger); font-weight: 600; font-size: 12px; }
+
+  .table-foot {
+    padding: 12px 10px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ---------- Right Rail Content: Monitor, Strategy, Detail ---------- */
+  .rail-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+
+  .worker-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .worker-item {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .worker-item:first-child { padding-top: 2px; }
+  .worker-item:last-child { border-bottom: none; }
+  .worker-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .worker-meta-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .worker-node-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--olive-text);
+    background: var(--olive-soft);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .worker-pct {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .worker-fname {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .worker-track {
+    height: 4px;
+    border-radius: 99px;
+    background: var(--bar-track);
+    overflow: hidden;
+  }
+  .worker-fill {
+    height: 100%;
+    background: var(--bar-fill);
+    border-radius: 99px;
+    transition: width 260ms var(--ease);
+  }
+  .worker-stage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .worker-stage-txt {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .worker-abort {
+    border: none;
+    background: none;
+    padding: 0 2px;
+    font-size: 12px;
+    color: var(--danger);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .worker-abort:hover { text-decoration: underline; }
+
+  .log-stream {
+    background: var(--bg-soft);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--ink-2);
+    height: 210px;
+    overflow-y: auto;
+  }
+  .log-stream.tall { height: calc(100vh - 180px); min-height: 360px; }
+  .log-line { white-space: pre-wrap; word-break: break-all; }
+  .log-line.ok { color: var(--olive-text); }
+  .log-line.warn { color: var(--warn); }
+  .log-line.err { color: var(--danger); font-weight: 500; }
+
+  /* Strategy Panel inside Right Rail */
+  .strat-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .strat-group:last-child { border-bottom: none; }
+  .strat-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .strat-field label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .strat-select {
+    height: 34px;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+    width: 100%;
+  }
+  .strat-select:disabled { color: var(--muted); cursor: not-allowed; }
+
+  .tier-check-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .tier-chk {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+    cursor: pointer;
+    font-size: 12px;
+    user-select: none;
+    transition: background-color 120ms var(--ease);
+  }
+  .tier-chk.active { background: var(--olive-soft); }
+  .tier-chk.disabled { cursor: not-allowed; }
+  .tier-chk-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .tier-chk input { margin: 0; accent-color: var(--olive); }
+  .tier-chk-sub { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .path-kv {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .path-kv code {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-2);
+    background: var(--bg-soft);
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    word-break: break-all;
+  }
+
+  /* Item Detail View inside Right Rail */
+  .detail-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    word-break: break-word;
+    line-height: 1.45;
+  }
+  .kv-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-k { color: var(--muted); flex-shrink: 0; }
+  .kv-v { color: var(--ink); text-align: right; word-break: break-word; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Modals ---------- */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(20, 25, 20, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease), visibility 0s linear 160ms;
+  }
+  .modal-mask.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 160ms var(--ease), visibility 0s;
+  }
+  .modal {
+    width: 100%;
+    max-width: 720px;
+    max-height: 90vh;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-float);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateY(8px);
+    transition: transform 180ms var(--ease);
+  }
+  .modal-mask.show .modal { transform: translateY(0); }
+  .modal.narrow { max-width: 480px; }
+
+  .modal-hd {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-hd h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .modal-bd {
+    padding: 18px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal-ft {
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    background: var(--bg);
+  }
+
+  .type-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .type-btn {
+    padding: 12px 14px;
+    text-align: left;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--line);
+    background: var(--bg);
+    cursor: pointer;
+    transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+  }
+  .type-btn.active {
+    border-color: var(--olive);
+    background: var(--olive-soft);
+  }
+  .type-btn .t-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .type-btn .t-desc {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .field-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    margin-bottom: 5px;
+    display: block;
+  }
+  .shortcuts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .browser-box {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .browser-bar {
+    padding: 8px 10px;
+    background: var(--bg-soft);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .browser-path {
+    flex: 1;
+    min-width: 140px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .browser-stats {
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+  .browser-list {
+    max-height: 196px;
+    overflow-y: auto;
+    background: var(--bg-elevated);
+  }
+  .dir-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .dir-row:last-child { border-bottom: none; }
+  .dir-row:hover { background: var(--bg-soft); }
+  .dir-row input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--olive);
+    cursor: pointer;
+  }
+  .dir-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dir-name:hover { color: var(--olive-text); }
+  .dir-cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; }
+  .field input[type="text"], .field select {
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .field input[type="text"]::placeholder { color: var(--placeholder); opacity: 1; }
+
+  .del-callout {
+    background: var(--bg-soft);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    line-height: 1.65;
+  }
+  .del-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--danger);
+    cursor: pointer;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--danger-soft);
+  }
+  .del-check input { margin-top: 3px; width: 15px; height: 15px; accent-color: var(--danger); }
+
+  /* ---------- Toast ---------- */
+  .toast-wrap {
+    position: fixed;
+    left: 24px;
+    bottom: 20px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto;
+    max-width: 380px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 13px;
+    box-shadow: var(--shadow-pop);
+    animation: toast-in 180ms var(--ease);
+  }
+  .toast.err { background: var(--danger); color: #ffffff; }
+  .toast.ok { background: var(--olive); color: var(--olive-ink); }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---------- Empty State ---------- */
+  .empty-state {
+    max-width: 520px;
+    margin: 72px auto;
+    text-align: center;
+    padding: 36px 24px;
+    background: var(--bg-soft);
+    border-radius: var(--radius-lg);
+  }
+  .empty-state h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-serif);
+    font-size: 20px;
+    color: var(--ink);
+  }
+  .empty-state p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+
+  /* ---------- Responsive Breakpoints ---------- */
+  @media (max-width: 1180px) {
+    .workbench { grid-template-columns: minmax(0, 1fr) 340px; }
+    .judgment-band { grid-template-columns: 1fr; gap: 16px; }
+    .tier-chart { border-left: none; border-top: 1px solid var(--line); padding-left: 0; padding-top: 14px; }
+  }
+
+  .mob-view-bar { display: none; }
+
+  @media (max-width: 960px) {
+    .workbench { grid-template-columns: 1fr; min-height: auto; }
+    .mob-view-bar {
+      display: flex;
+      gap: 4px;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+      overflow-x: auto;
+    }
+    .workbench[data-mob-view="main"] .rail { display: none; }
+    .workbench[data-mob-view="rail"] .main-pane { display: none; }
+    .rail {
+      position: static;
+      height: auto;
+      border-left: none;
+    }
+    .rail-tabs { display: none; }
+    .main-pane { padding: 16px 16px 28px; }
+    .node-trigger .node-extra { display: none; }
+  }
+
+  @media (max-width: 640px) {
+    .topbar-inner { padding: 0 14px; height: 50px; gap: 8px; }
+    .brand-sub { display: none; }
+    .task-strip { display: none; }
+    .task-nav { display: none; }
+    .mobile-task-bar {
+      display: flex !important;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+    }
+    .node-trigger { padding: 0 6px; font-size: 12px; gap: 6px; }
+    .node-trigger .node-hide-sm { display: none; }
+    .task-title { font-size: 19px; }
+    .task-head-actions { width: 100%; }
+    .task-head-actions .btn-primary,
+    .task-head-actions .btn-warn { flex: 1; }
+    .judgment-band { padding: 14px; }
+    .kpi-cluster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .kpi-v { font-size: 20px; }
+    .queue-toolbar { top: 50px; }
+    .toolbar-right { width: 100%; }
+    .search-wrap { width: 100%; }
+    .search-input { width: 100%; height: 38px; font-size: 16px; }
+    .kbd-hint { display: none; }
+    .col-size { width: auto; }
+    .size-ratio-bar { display: none; }
+    .strat-select { font-size: 16px; height: 40px; }
+    .type-switch, .form-row { grid-template-columns: 1fr; }
+    .field input[type="text"], .field select { font-size: 16px; height: 40px; }
+    #browseFilter { font-size: 16px !important; width: 100% !important; height: 36px; }
+    .popover { position: fixed; left: 12px; right: 12px; top: 54px; width: auto; }
+  }
+
+  .mobile-task-bar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <!-- Shika origami deer mark inspired by assets/branding/shika-icon.png -->
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9.4" stroke="currentColor" stroke-width="1.4" opacity="0.88"/>
+          <path d="M9.6 7.4L8.2 5.4M10.7 7.6L11.2 5.6M9.4 7.7L12.4 9.5L15.6 11.4L14.5 16.5L13.1 16.5L13.4 13.6L10.3 13.6L9.7 16.5L8.4 16.5L9.2 11.8L7.4 10.6L9.4 7.7Z" fill="currentColor"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1 class="brand-title">拾刻</h1>
+        <span class="brand-sub">媒体压缩中心</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btnShikaAuth" class="node-trigger" type="button" style="display:none" onclick="openShikaAuthModal()" title="连接拾刻主库接口（用于自动扫库与继承标签）">
+        <span id="shikaAuthTxt">主库未连接</span>
+      </button>
+      <div class="popover-anchor">
+        <button id="btnNodePop" class="node-trigger" type="button" aria-expanded="false" onclick="toggleMenuPop('nodePop', this)" title="查看远程算力节点与存储状态">
+          <span id="topNodesBrief" class="node-brief">节点检测中</span>
+          <svg class="ico ico-sm" viewBox="0 0 16 16" fill="none"><path d="M4.5 6.5L8 10l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div id="nodePop" class="popover" role="region" aria-label="算力节点详情">
+          <div class="pop-title">
+            <span>远程算力节点与挂载</span>
+            <span id="popStorageTxt">检测中</span>
+          </div>
+          <div id="popNodeList"></div>
+          <div class="pop-actions">
+            <button class="btn btn-sm" style="flex:1" type="button" onclick="reconcileRemote()">扫描/重连容器</button>
+            <button class="btn btn-sm" style="flex:1" type="button" onclick="cleanupTmp()">清理临时 (<span id="popTmpTxt">0 B</span>)</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnTheme" class="btn btn-ghost btn-icon" type="button" onclick="toggleTheme()" title="切换和纸浅色 / 松林暗色主题" aria-label="切换浅色或暗色主题">
+        <svg id="themeIco" class="ico" viewBox="0 0 16 16" fill="none"><path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </button>
+
+      <button class="btn btn-primary" type="button" onclick="openCreateModal()">
+        <svg class="ico ico-sm" viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        新建任务
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="task-strip"><nav id="taskNav" class="task-nav" aria-label="任务切换"></nav></div>
+
+<div id="mobileTaskBar" class="mobile-task-bar" aria-label="移动端任务切换"></div>
+
+<div id="winBanner" class="win-banner" role="status">
+  <div class="win-banner-inner">
+    <span id="winBannerText"></span>
+    <span style="font-size:12px;color:var(--muted)">NAS 容器使用独立前缀，图包压缩在 NAS 本地运行不受影响</span>
+  </div>
+</div>
+
+<div id="appRoot"></div>
+
+<!-- Create Task Modal -->
+<div id="createModal" class="modal-mask" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="createModalTitle" onclick="if(event.target===this)closeCreateModal()">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="createModalTitle">新建压缩任务</h3>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeCreateModal()">关闭</button>
+    </div>
+    <div class="modal-bd">
+      <div class="type-switch">
+        <button id="typeBtnPacks" class="type-btn active" type="button" onclick="setCreateType('packs')">
+          <div class="t-title">
+            <svg class="ico" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1.8" stroke="currentColor" stroke-width="1.5"/><circle cx="5.7" cy="6.5" r="1.1" fill="currentColor"/><path d="M2.5 11.2l3.1-2.8 2.4 2.1 2.2-2.2 3.3 2.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            图包压缩任务
+          </div>
+          <div class="t-desc">NAS 本地 libvips 或远程多核容器 · 支持 WebP / 原格式优化 · 源目录只读</div>
+        </button>
+        <button id="typeBtnVideo" class="type-btn" type="button" onclick="setCreateType('video')">
+          <div class="t-title">
+            <svg class="ico" viewBox="0 0 16 16" fill="none"><rect x="1.8" y="3.5" width="9.2" height="9" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M11 6.7l3.2-2v6.6l-3.2-2" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            视频压缩任务
+          </div>
+          <div class="t-desc">直推 m2 / m3 / 9757 零残留隔离容器 · VMAF 94 质量控制</div>
+        </button>
+      </div>
+
+      <div>
+        <span class="field-label">快速跳转 NAS 目录</span>
+        <div id="browseShortcuts" class="shortcuts"></div>
+      </div>
+
+      <div class="browser-box">
+        <div class="browser-bar">
+          <button class="btn btn-sm" id="btnBrowseUp" type="button" onclick="browseUp()">上级</button>
+          <div class="browser-path" id="browsePath">/vol3/1000</div>
+          <input type="text" id="browseFilter" placeholder="筛选当前子目录..." style="width:156px;height:28px;padding:0 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg-elevated);font-size:12px" oninput="renderBrowseList()" />
+          <button class="btn btn-sm" type="button" onclick="browseSelectAll(true)">全选</button>
+          <button class="btn btn-sm" type="button" onclick="browseSelectAll(false)">清空</button>
+        </div>
+        <div id="browseStats" class="browser-stats"></div>
+        <div id="browseList" class="browser-list"></div>
+      </div>
+
+      <div id="browseSelectionHint" style="font-size:12.5px;color:var(--olive-text);font-weight:500">
+        未勾选子目录时，将压缩整个当前目录；勾选部分子目录则仅压缩勾选的目录。
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label class="field-label" for="inpTaskName">任务名称</label>
+          <input type="text" id="inpTaskName" placeholder="例如：待筛选图包压缩" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="inpOutSubdir">输出子目录名（隔离存放，不污染源目录）</label>
+          <input type="text" id="inpOutSubdir" placeholder="例如：packs-20261225" oninput="updateOutPreview()" />
+        </div>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted)">
+        成品输出路径：<code id="outPreview" class="mono" style="color:var(--olive-text);font-weight:500;word-break:break-all"></code>
+      </div>
+
+      <div id="createPacksOpts" style="display:flex;flex-direction:column;gap:12px">
+        <div class="form-row">
+          <div class="field">
+            <label class="field-label" for="cPackTarget">压缩执行位置</label>
+            <select id="cPackTarget">
+              <option value="local_vips" selected>NAS 本地 libvips（限长边最快 · 免公网流量）</option>
+              <option value="m2_m3_remote">m2 + m3 双机远程并行（12路多核无残留 · 原尺寸推荐）</option>
+              <option value="m3_remote">m3 远程服务器（12路多核无残留容器）</option>
+              <option value="m2_remote">m2 远程服务器（12路多核无残留容器）</option>
+              <option value="s9757_remote">9757 远程服务器（纯CPU · 不碰GPU）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="cPackFmt">图片输出格式</label>
+            <select id="cPackFmt">
+              <option value="webp">WebP（推荐 · 拾刻原生支持 · 省空间最多）</option>
+              <option value="original">保留原格式（JPG / PNG 优化）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label class="field-label" for="cPackQ">画质等级</label>
+            <select id="cPackQ">
+              <option value="92" selected>画质 Q92（方案 A · 原分辨率推荐）</option>
+              <option value="88">画质 Q88（极高）</option>
+              <option value="85">画质 Q85（均衡）</option>
+              <option value="80">画质 Q80（高压缩）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="cPackEdge">长边分辨率上限</label>
+            <select id="cPackEdge">
+              <option value="0" selected>不缩放（保留原尺寸 · 推荐）</option>
+              <option value="4096">长边 ≤ 4096px</option>
+              <option value="3200">长边 ≤ 3200px</option>
+              <option value="2560">长边 ≤ 2560px</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="createVideoOpts" class="form-row" style="display:none">
+        <div class="field">
+          <label class="field-label" for="cVidTarget">远程算力节点</label>
+          <select id="cVidTarget">
+            <option value="m2_m3_cpu">m2 + m3 双机并行（纯CPU）</option>
+            <option value="m3_cpu">m3 单机（纯CPU）</option>
+            <option value="m2_cpu">m2 单机（纯CPU）</option>
+            <option value="s9757_cpu">9757 单机（纯CPU · 不碰GPU）</option>
+            <option value="s9757_gpu">9757 RTX 3080（实验空闲时）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="cVidMaxPct">体积比例上限（VMAF ≥ 94）</label>
+          <select id="cVidMaxPct">
+            <option value="50" selected>≤ 50%（省一半才压）</option>
+            <option value="75">≤ 75%（宽松）</option>
+            <option value="85">≤ 85%（尽量压）</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn" type="button" onclick="closeCreateModal()">取消</button>
+      <button id="btnConfirmCreate" class="btn btn-primary" type="button" onclick="submitCreateTask()">创建任务并扫描</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shika Auth Modal -->
+<div id="shikaAuthModal" class="modal-mask" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="shikaAuthModalTitle" onclick="if(event.target===this)closeShikaAuthModal()">
+  <div class="modal narrow">
+    <div class="modal-hd">
+      <h3 id="shikaAuthModalTitle">连接拾刻主库</h3>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeShikaAuthModal()">关闭</button>
+    </div>
+    <div class="modal-bd">
+      <div id="shikaAuthDesc" style="font-size:13px;line-height:1.6;color:var(--ink-2)">
+        输入拾刻个人口令以启用一键入库时的自动扫库与标签继承/写入。凭据仅保存在压缩服务本机数据目录（权限 0600）。
+      </div>
+      <div class="field">
+        <label class="field-label" for="inpShikaPass">个人口令</label>
+        <input type="password" id="inpShikaPass" placeholder="输入拾刻登录口令" onkeydown="if(event.key==='Enter')submitShikaAuth()" />
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn" type="button" onclick="closeShikaAuthModal()">取消</button>
+      <button id="btnSubmitShikaAuth" class="btn btn-primary" type="button" onclick="submitShikaAuth()">验证并连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete & Cleanup Task Modal -->
+<div id="deleteModal" class="modal-mask" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="deleteModalTitle" onclick="if(event.target===this)closeDeleteModal()">
+  <div class="modal narrow">
+    <div class="modal-hd">
+      <h3 id="deleteModalTitle">删除任务并清理</h3>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeDeleteModal()">关闭</button>
+    </div>
+    <div class="modal-bd">
+      <div id="delDesc" style="font-size:13.5px;line-height:1.6;color:var(--ink)"></div>
+      <div class="del-callout">
+        将立即执行：
+        <br>· 中止该任务所有活跃工作流并销毁关联远程容器
+        <br>· 删除该任务的专属临时目录（零残留）
+        <br>· 删除该任务的进度记录、扫描列表与日志
+      </div>
+      <label class="del-check">
+        <input type="checkbox" id="chkDeleteOutput" />
+        <span>同时删除已产出的成品目录：<br><code id="delOutPath" class="mono" style="font-size:12px;word-break:break-all;color:var(--ink)"></code><br><span style="font-size:12px;color:var(--muted)">默认不勾选，仅清理进度与临时文件并保留压缩成品</span></span>
+      </label>
+    </div>
+    <div class="modal-ft">
+      <button class="btn" type="button" onclick="closeDeleteModal()">取消</button>
+      <button id="btnConfirmDelete" class="btn btn-danger-solid" type="button" onclick="confirmDeleteTask()">确认删除并清理</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+<script>
+let overview = null;
+let selectedTaskId = null;
+let activeTask = null;
+let curFilter = "all";
+let tierFilter = null; // null | "A" | "B" | "C"
+let searchQuery = "";
+let railTab = "monitor";
+let mobView = "main"; // "main" | "rail" // "monitor" | "strategy" | "detail" | "logs"
+let selectedItemId = null;
+
+let createType = "packs";
+let browseData = null;
+let checkedDirs = new Set();
+let pendingDeleteTask = null;
+let mountedTaskId = null;
+let lastStrategySig = null;
+
+const TARGET_LABELS = {
+  m2_m3_cpu: "m2 + m3 双机 CPU",
+  m3_cpu: "m3 CPU",
+  m2_cpu: "m2 CPU",
+  s9757_cpu: "9757 纯 CPU",
+  s9757_gpu: "9757 RTX 3080",
+  local_vips: "NAS 本地 libvips",
+  m2_m3_remote: "m2 + m3 远程并行",
+  m3_remote: "m3 远程",
+  m2_remote: "m2 远程",
+  s9757_remote: "9757 远程 CPU",
+};
+
+// ---------- Theme (Shika Paper Light / Dark) ----------
+function applyTheme(theme) {
+  const dark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  try { localStorage.setItem("shika-compressor-theme", dark ? "dark" : "light"); } catch {}
+  const ico = document.getElementById("themeIco");
+  if (ico) {
+    ico.innerHTML = dark
+      ? `<circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`
+      : `<path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>`;
+  }
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  applyTheme(cur === "dark" ? "light" : "dark");
+}
+(function initTheme() {
+  const qTheme = new URLSearchParams(location.search).get("theme");
+  let saved = null;
+  try { saved = localStorage.getItem("shika-compressor-theme"); } catch {}
+  if (qTheme === "dark" || qTheme === "light") applyTheme(qTheme);
+  else if (saved === "dark" || saved === "light") applyTheme(saved);
+  else applyTheme("light");
+})();
+
+// ---------- Helpers ----------
+function fmtBytes(bytes) {
+  bytes = Number(bytes || 0);
+  if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(2) + " GB";
+  if (bytes >= 1024 ** 2) return (bytes / 1024 ** 2).toFixed(1) + " MB";
+  if (bytes >= 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return bytes + " B";
+}
+function fmtGBNum(bytes) { return (Number(bytes || 0) / 1024 ** 3).toFixed(2); }
+function fmtGB(bytes) { return fmtGBNum(bytes) + " GB"; }
+function fmtMB(bytes) { return (Number(bytes || 0) / 1024 ** 2).toFixed(1) + " MB"; }
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(Number(sec || 0)));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h > 0 ? `${h}h${String(m).padStart(2, "0")}m` : `${m}m${String(s).padStart(2, "0")}s`;
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function showToast(msg, kind = "info") {
+  const wrap = document.getElementById("toastWrap");
+  if (!wrap) return;
+  const el = document.createElement("div");
+  el.className = "toast" + (kind === "err" ? " err" : kind === "ok" ? " ok" : "");
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = "0";
+    el.style.transition = "opacity 180ms";
+    setTimeout(() => el.remove(), 200);
+  }, 3200);
+}
+
+async function api(path, method = "GET", body = null) {
+  const opts = { method, headers: {} };
+  if (body !== null) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(data.error || `HTTP ${r.status}`);
+    err.code = data.code;
+    throw err;
+  }
+  return data;
+}
+
+// ---------- Popovers ----------
+function closeAllPopovers() {
+  document.querySelectorAll(".popover.open").forEach((p) => p.classList.remove("open"));
+  document.querySelectorAll("[aria-expanded='true']").forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+function toggleMenuPop(id, btn) {
+  const pop = document.getElementById(id);
+  if (!pop) return;
+  const willOpen = !pop.classList.contains("open");
+  closeAllPopovers();
+  if (willOpen) {
+    pop.classList.add("open");
+    if (btn) btn.setAttribute("aria-expanded", "true");
+  }
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".popover-anchor")) closeAllPopovers();
+});
+
+// ---------- Topbar Nodes & Task Nav ----------
+function renderNodes(ov) {
+  const rs = ov.remoteStatus || {};
+  const list = (ov.nodes && ov.nodes.length ? ov.nodes : Object.keys(rs).map((id) => ({ id, label: id, hasGpu: id === "s9757" })))
+    .map((n) => ({ name: n.label || n.id, st: rs[n.id], is9757: Boolean(n.hasGpu) }));
+
+  // Compact topbar summary
+  const briefEl = document.getElementById("topNodesBrief");
+  if (briefEl) {
+    briefEl.innerHTML = list.map((n, idx) => {
+      const cls = idx === 2 ? "node-hide-sm" : "";
+      if (!n.st || n.st.ok === null) return `<span class="${cls}"><strong>${n.name}</strong> 检测</span>`;
+      if (!n.st.ok) return `<span class="${cls}"><strong>${n.name}</strong> <span class="off">离线</span></span>`;
+      const nasC = (n.st.containers || []).length + (n.st.imgContainers || []).length;
+      const right = nasC > 0 ? `<span class="run">${nasC}路</span>` : `<span class="node-extra">${n.st.availGB ?? "?"}G</span>`;
+      return `<span class="${cls}"><strong>${n.name}</strong> ${right}</span>`;
+    }).join(`<span style="color:var(--line-strong)" class="node-hide-sm">·</span>`);
+  }
+
+  // Popover details
+  const stEl = document.getElementById("popStorageTxt");
+  if (stEl) {
+    stEl.textContent = ov.storageOk ? "NAS 只读挂载正常" : "NAS 挂载异常";
+    stEl.style.color = ov.storageOk ? "var(--olive-text)" : "var(--danger)";
+  }
+  const tmpEl = document.getElementById("popTmpTxt");
+  if (tmpEl) tmpEl.textContent = fmtBytes(ov.totalTmpBytes);
+
+  const popList = document.getElementById("popNodeList");
+  if (popList) {
+    popList.innerHTML = list.map((n) => {
+      if (!n.st || n.st.ok === null) return `<div class="pop-node-row"><strong>${n.name}</strong><span style="color:var(--muted)">检测中...</span></div>`;
+      if (!n.st.ok) return `<div class="pop-node-row"><strong>${n.name}</strong><span style="color:var(--danger)">离线 · ${esc(n.st.error || "")}</span></div>`;
+      const nasC = (n.st.containers || []).length + (n.st.imgContainers || []).length;
+      const winC = (n.st.otherContainers || []).length;
+      let info = `负载 ${n.st.load ?? "?"} · 剩 ${n.st.availGB ?? "?"}G`;
+      if (n.is9757) info += n.st.gpuApps > 0 ? ` · GPU 占 ${n.st.gpuMemUsed}M` : " · GPU 空闲";
+      if (nasC > 0) info += ` · 运行 ${nasC} 容器`;
+      if (winC > 0) info += ` · Win ${winC}`;
+      return `<div class="pop-node-row"><strong>${n.name}</strong><span class="tabular" style="color:var(--ink-2)">${esc(info)}</span></div>`;
+    }).join("");
+  }
+}
+
+function renderTaskNav() {
+  const list = overview?.tasks || [];
+  const makeItems = () => list.map((t) => {
+    const isSel = t.id === selectedTaskId;
+    const pct = t.stats.selectedTotal > 0 ? Math.round((t.stats.selectedFinished / t.stats.selectedTotal) * 100) : 0;
+    const tag = t.activeWorkers > 0 ? `${t.activeWorkers}路 · ${pct}%` : `${pct}%`;
+    return `<button class="task-pill ${isSel ? "active" : ""}" type="button" onclick="selectTask('${esc(t.id)}')" title="${esc(t.name)}">
+      <span>${esc(t.name)}</span>
+      <span class="task-pill-pct">${tag}</span>
+    </button>`;
+  }).join("");
+
+  const html = list.length ? makeItems() : `<span style="font-size:12px;color:var(--muted)">暂无运行任务</span>`;
+  const nav = document.getElementById("taskNav");
+  if (nav) nav.innerHTML = html;
+  const mob = document.getElementById("mobileTaskBar");
+  if (mob) mob.innerHTML = html;
+}
+
+// ---------- Main Workbench & Right Companion Rail ----------
+
+function getFilteredItems(t) {
+  const isVideo = t.type === "video";
+  const kw = searchQuery.trim().toLowerCase();
+  const tiersSet = isVideo ? new Set(t.settings.tiers || []) : null;
+  return (t.items || []).filter((it) => {
+    if (tierFilter && isVideo && it.tier !== tierFilter) return false;
+    if (curFilter === "selected" && isVideo && !tiersSet.has(it.tier)) return false;
+    if (["pending", "done", "skipped", "failed"].includes(curFilter) && it.status !== curFilter) return false;
+    if (kw && !(`${it.author || ""} ${it.name}`.toLowerCase().includes(kw))) return false;
+    return true;
+  });
+}
+
+function renderRows(t) {
+  const isVideo = t.type === "video";
+  const rows = getFilteredItems(t);
+  const foot = document.getElementById("tableFoot");
+  if (foot) {
+    foot.innerHTML = `<span class="tabular">显示 ${rows.length} / ${t.stats.allTotal} 项 · 点击任意行在右侧查看详情</span><span>快捷键：/ 搜索 · ↑↓ 切换行</span>`;
+  }
+  if (!rows.length) {
+    return `<tr><td colspan="${isVideo ? 4 : 4}" style="text-align:center;color:var(--muted);padding:36px;">没有匹配当前筛选条件的记录</td></tr>`;
+  }
+  return rows.map((it) => {
+    const isSel = it.id === selectedItemId;
+    let sizeBlock = `<div class="size-line">${fmtMB(it.size)}</div>`;
+    if (it.status === "done" && it.out_size != null) {
+      const pct = Math.max(2, Math.min(100, Number(it.pct_of_orig || 0)));
+      sizeBlock = `
+        <div class="size-line"><span class="size-orig">${fmtMB(it.size)}</span> → <strong>${fmtMB(it.out_size)}</strong> <span style="color:var(--olive-text)">(${it.pct_of_orig}%)</span></div>
+        <div class="size-ratio-bar" aria-hidden="true"><div class="size-ratio-fill" style="width:${pct}%"></div></div>`;
+    }
+
+    let stHtml = `<span class="st-pending">待处理</span>`;
+    if (it.status === "running") stHtml = `<span class="st-running">编码中</span>`;
+    else if (it.status === "done") stHtml = `<span class="st-done">已完成</span>`;
+    else if (it.status === "skipped") stHtml = `<span class="st-skipped" title="${esc(it.reason || "")}">已跳过</span>`;
+    else if (it.status === "failed") {
+      stHtml = `<span class="st-failed" title="${esc(it.error || "")}">失败</span> <button class="btn btn-sm" type="button" onclick="event.stopPropagation();taskAction('retry-item',{id:'${esc(it.id)}'})">重试</button>`;
+    }
+
+    if (isVideo) {
+      const sub = `${esc(it.author || "未分类")} · ${it.width}×${it.height} · ${it.mbps}M${it.duration ? ` · ${fmtDur(it.duration)}` : ""}`;
+      return `<tr class="${isSel ? "row-selected" : ""}" data-id="${esc(it.id)}" onclick="selectRowItem('${esc(it.id)}')">
+        <td class="col-tier">${esc(it.tier)}档</td>
+        <td class="col-title">
+          <div class="row-name" title="${esc(it.name)}">${esc(it.name)}</div>
+          <div class="row-sub tabular">${sub}</div>
+        </td>
+        <td class="col-size r">${sizeBlock}</td>
+        <td class="col-status r">${stHtml}</td>
+      </tr>`;
+    } else {
+      const sub = `${it.image_count} 张` + (it.png_count ? ` (${it.jpg_count} JPG / ${it.png_count} PNG)` : "") + (it.compressed_count != null ? ` · 压 ${it.compressed_count} / 原 ${it.copied_count}` : "");
+      return `<tr class="${isSel ? "row-selected" : ""}" data-id="${esc(it.id)}" onclick="selectRowItem('${esc(it.id)}')">
+        <td class="col-tier">图包</td>
+        <td class="col-title">
+          <div class="row-name" title="${esc(it.rel_path || it.name)}">${esc(it.name)}</div>
+          <div class="row-sub tabular">${sub}</div>
+        </td>
+        <td class="col-size r">${sizeBlock}</td>
+        <td class="col-status r">${stHtml}</td>
+      </tr>`;
+    }
+  }).join("");
+}
+
+function buildStrategySummary(t) {
+  if (t.type === "video") {
+    const tiers = (t.settings.tiers || []).join("/") || "无";
+    const tgt = TARGET_LABELS[t.settings.target] || t.settings.target;
+    const conc = t.settings.target.endsWith("_cpu") ? ` · 每机 ${t.settings.remotePerHost} 路` : "";
+    return `档位 ${tiers} · ${tgt}${conc} · VMAF ≥ ${t.settings.minVmaf} · 上限 ≤ ${t.settings.maxPercent}%`;
+  } else {
+    const tgt = TARGET_LABELS[t.settings.target || "local_vips"] || t.settings.target;
+    const fmt = t.settings.format === "webp" ? "WebP" : "原格式";
+    const edge = t.settings.maxEdge ? `长边 ≤ ${t.settings.maxEdge}px` : "原尺寸";
+    return `${tgt} · ${fmt} Q${t.settings.quality} · ${edge} · 门槛 ≤ ${t.settings.maxPercent}%`;
+  }
+}
+
+function buildTierChartHtml(t) {
+  if (t.type === "video") {
+    const ts = t.stats.tiers || {};
+    return `
+      <div class="tier-chart-head">
+        <span>按档位完成构成（点击筛选队列）</span>
+        <span>已压 / 跳过 / 总计</span>
+      </div>
+      ${["A", "B", "C"].map((k) => {
+        const d = ts[k] || { total: 0, done: 0, skipped: 0, pending: 0, saved: 0, bytes: 0 };
+        const donePct = d.total ? (d.done / d.total) * 100 : 0;
+        const skipPct = d.total ? (d.skipped / d.total) * 100 : 0;
+        const isSel = tierFilter === k;
+        return `<div class="tier-bar-row ${isSel ? "selected-tier" : ""}" role="button" tabindex="0" onclick="toggleTierFilter('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTierFilter('${k}');}" title="${k}档：完成 ${d.done}，跳过 ${d.skipped}，待处理 ${d.pending}，已省 ${fmtGB(d.saved)}">
+          <span class="tier-bar-lbl">${k}档</span>
+          <div class="tier-seg-track">
+            <div class="tier-seg-done" style="width:${donePct.toFixed(1)}%"></div>
+            <div class="tier-seg-skip" style="width:${skipPct.toFixed(1)}%"></div>
+          </div>
+          <span class="tier-bar-num">${d.done + d.skipped}/${d.total} · 省 ${fmtGBNum(d.saved)}G</span>
+        </div>`;
+      }).join("")}`;
+  } else {
+    const tot = Math.max(1, t.stats.allTotal);
+    const donePct = (t.stats.totalDone / tot) * 100;
+    const skipPct = (t.stats.totalSkipped / tot) * 100;
+    const saveRatio = t.stats.totalOrigBytes > 0 ? Math.round((t.stats.totalSavedBytes / t.stats.totalOrigBytes) * 100) : 0;
+    return `
+      <div class="tier-chart-head">
+        <span>图包压缩总体构成</span>
+        <span>累计瘦身 ${saveRatio}%</span>
+      </div>
+      <div class="tier-bar-row">
+        <span class="tier-bar-lbl">进度</span>
+        <div class="tier-seg-track">
+          <div class="tier-seg-done" style="width:${donePct.toFixed(1)}%"></div>
+          <div class="tier-seg-skip" style="width:${skipPct.toFixed(1)}%"></div>
+        </div>
+        <span class="tier-bar-num">${t.stats.totalDone}/${t.stats.allTotal} 包</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted)" class="tabular">共 ${t.stats.totalImages} 张图片 · 源目录只读零残留</div>`;
+  }
+}
+
+function buildRailStrategyHtml(t) {
+  const isVideo = t.type === "video";
+  const isRunning = !!t.queueActive;
+  const controls = isVideo ? `
+    <div class="strat-group">
+      <div class="rail-sec-head"><span>处理档位</span><span>${isRunning ? "运行中锁定" : "即时保存"}</span></div>
+      <div class="tier-check-row">
+        ${["A", "B", "C"].map((k) => {
+          const ts = t.stats.tiers[k] || { pending: 0, total: 0 };
+          const ck = (t.settings.tiers || []).includes(k);
+          return `<label class="tier-chk ${ck ? "active" : ""} ${isRunning ? "disabled" : ""}">
+            <div class="tier-chk-top"><span>${k} 档</span><input type="checkbox" class="t-tier-cb" value="${k}" ${ck ? "checked" : ""} ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()" /></div>
+            <div class="tier-chk-sub">待 ${ts.pending} / ${ts.total}</div>
+          </label>`;
+        }).join("")}
+      </div>
+    </div>
+    <div class="strat-group">
+      <div class="rail-sec-head"><span>编码器与并发</span></div>
+      <div class="strat-field">
+        <label for="sTarget">远程算力节点</label>
+        <select class="strat-select" id="sTarget" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="m2_m3_cpu" ${t.settings.target==="m2_m3_cpu"?"selected":""}>m2 + m3 双机并行（纯 CPU）</option>
+          <option value="m3_cpu" ${t.settings.target==="m3_cpu"?"selected":""}>m3 服务器（纯 CPU）</option>
+          <option value="m2_cpu" ${t.settings.target==="m2_cpu"?"selected":""}>m2 服务器（纯 CPU）</option>
+          <option value="s9757_cpu" ${t.settings.target==="s9757_cpu"?"selected":""}>9757 服务器（纯 CPU · 不碰 GPU）</option>
+          <option value="s9757_gpu" ${t.settings.target==="s9757_gpu"?"selected":""}>9757 RTX 3080（实验空闲时）</option>
+        </select>
+      </div>
+      ${t.settings.target.endsWith("_cpu") ? `
+      <div class="strat-field">
+        <label for="sPerHost">单机并发路数</label>
+        <select class="strat-select" id="sPerHost" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="1" ${t.settings.remotePerHost===1?"selected":""}>每机 1 并发（稳妥）</option>
+          <option value="2" ${t.settings.remotePerHost===2?"selected":""}>每机 2 并发（提速）</option>
+        </select>
+      </div>` : ""}
+      <div class="strat-field">
+        <label for="sMaxPct">体积比例上限（VMAF ≥ ${t.settings.minVmaf}）</label>
+        <select class="strat-select" id="sMaxPct" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="50" ${t.settings.maxPercent===50?"selected":""}>≤ 50%（省一半才压）</option>
+          <option value="75" ${t.settings.maxPercent===75?"selected":""}>≤ 75%（宽松）</option>
+          <option value="85" ${t.settings.maxPercent===85?"selected":""}>≤ 85%（尽量压）</option>
+        </select>
+      </div>
+      <div class="strat-field">
+        <label for="sSort">队列处理顺序</label>
+        <select class="strat-select" id="sSort" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="size_desc" ${t.settings.sortOrder==="size_desc"?"selected":""}>从大到小（先省大空间）</option>
+          <option value="size_asc" ${t.settings.sortOrder==="size_asc"?"selected":""}>从小到大（先刷短片）</option>
+        </select>
+      </div>
+    </div>` : `
+    <div class="strat-group">
+      <div class="rail-sec-head"><span>图包压缩引擎</span><span>${isRunning ? "运行中锁定" : "即时保存"}</span></div>
+      <div class="strat-field">
+        <label for="sPackTarget">执行位置</label>
+        <select class="strat-select" id="sPackTarget" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="local_vips" ${(t.settings.target||"local_vips")==="local_vips"?"selected":""}>NAS 本地 libvips（免公网）</option>
+          <option value="m2_m3_remote" ${t.settings.target==="m2_m3_remote"?"selected":""}>m2 + m3 双机远程并行</option>
+          <option value="m3_remote" ${t.settings.target==="m3_remote"?"selected":""}>m3 远程服务器</option>
+          <option value="m2_remote" ${t.settings.target==="m2_remote"?"selected":""}>m2 远程服务器</option>
+          <option value="s9757_remote" ${t.settings.target==="s9757_remote"?"selected":""}>9757 远程服务器（纯 CPU）</option>
+        </select>
+      </div>
+      ${(t.settings.target || "local_vips") !== "local_vips" ? `
+      <div class="strat-field">
+        <label for="sPackPerHost">每机容器数</label>
+        <select class="strat-select" id="sPackPerHost" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="1" ${(t.settings.remotePerHost||1)===1?"selected":""}>每机 1 容器（12 路并行）</option>
+          <option value="2" ${t.settings.remotePerHost===2?"selected":""}>每机 2 容器</option>
+        </select>
+      </div>` : `
+      <div class="strat-field">
+        <label for="sPackConc">NAS 本地并发</label>
+        <select class="strat-select" id="sPackConc" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="1" ${t.settings.concurrency===1?"selected":""}>1 并发（最轻载）</option>
+          <option value="2" ${t.settings.concurrency===2?"selected":""}>2 并发（推荐）</option>
+          <option value="3" ${t.settings.concurrency===3?"selected":""}>3 并发（全速）</option>
+        </select>
+      </div>`}
+      <div class="strat-field">
+        <label for="sPackFmt">输出格式</label>
+        <select class="strat-select" id="sPackFmt" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="webp" ${t.settings.format==="webp"?"selected":""}>WebP（最省空间）</option>
+          <option value="original" ${t.settings.format==="original"?"selected":""}>保留原格式（JPG / PNG）</option>
+        </select>
+      </div>
+      <div class="strat-field">
+        <label for="sPackQ">画质等级</label>
+        <select class="strat-select" id="sPackQ" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="92" ${t.settings.quality===92?"selected":""}>Q92 方案 A（推荐）</option>
+          <option value="88" ${t.settings.quality===88?"selected":""}>Q88 极高</option>
+          <option value="85" ${t.settings.quality===85?"selected":""}>Q85 均衡</option>
+          <option value="80" ${t.settings.quality===80?"selected":""}>Q80 高压缩</option>
+        </select>
+      </div>
+      <div class="strat-field">
+        <label for="sPackEdge">长边分辨率上限</label>
+        <select class="strat-select" id="sPackEdge" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="0" ${t.settings.maxEdge===0?"selected":""}>不缩放（保留原尺寸）</option>
+          <option value="4096" ${t.settings.maxEdge===4096?"selected":""}>长边 ≤ 4096px</option>
+          <option value="3200" ${t.settings.maxEdge===3200?"selected":""}>长边 ≤ 3200px</option>
+          <option value="2560" ${t.settings.maxEdge===2560?"selected":""}>长边 ≤ 2560px</option>
+        </select>
+      </div>
+      <div class="strat-field">
+        <label for="sPackMaxPct">体积保留门槛</label>
+        <select class="strat-select" id="sPackMaxPct" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="85" ${t.settings.maxPercent===85?"selected":""}>≤ 85%</option>
+          <option value="90" ${t.settings.maxPercent===90?"selected":""}>≤ 90%</option>
+          <option value="98" ${t.settings.maxPercent===98?"selected":""}>≤ 98%</option>
+        </select>
+      </div>
+      <div class="strat-field">
+        <label for="sSort">排序方式</label>
+        <select class="strat-select" id="sSort" ${isRunning ? "disabled" : ""} onchange="onTaskSettingsChange()">
+          <option value="size_desc" ${t.settings.sortOrder==="size_desc"?"selected":""}>大包优先</option>
+          <option value="size_asc" ${t.settings.sortOrder==="size_asc"?"selected":""}>小包优先</option>
+        </select>
+      </div>
+    </div>`;
+
+  return `
+    ${controls}
+    <div class="strat-group">
+      <div class="rail-sec-head"><span>目录与隔离路径</span><span class="tabular">临时 ${fmtBytes(t.tmpBytes)}</span></div>
+      <div class="path-kv">
+        <div><span style="color:var(--muted)">只读源目录</span><code>${esc(t.srcHost)}</code></div>
+        <div><span style="color:var(--muted)">成品输出目录</span><code>${esc(t.outHost)}</code></div>
+      </div>
+    </div>`;
+}
+
+function renderRailBody(t) {
+  const body = document.getElementById("railBody");
+  if (!body) return;
+  const isVideo = t.type === "video";
+  const hasWorkers = (t.workers || []).length > 0;
+
+  if (railTab === "strategy") {
+    const activeEl = document.activeElement;
+    const interacting = body.contains(activeEl) && (activeEl.tagName === "SELECT" || activeEl.tagName === "INPUT");
+    const sig = JSON.stringify(["strategy", t.id, t.queueActive, t.settings, t.stats.tiers, t.tmpBytes]);
+    if (sig !== lastStrategySig && !interacting) {
+      body.innerHTML = buildRailStrategyHtml(t);
+      lastStrategySig = sig;
+    }
+    return;
+  }
+
+  lastStrategySig = null;
+
+  if (railTab === "detail") {
+    const it = (t.items || []).find((x) => x.id === selectedItemId);
+    if (!it) {
+      body.innerHTML = `<div style="padding:28px 8px;text-align:center;color:var(--muted);font-size:13px">点击左侧队列中的任意条目，即可在此查看完整路径、编码参数与压缩详情。</div>`;
+      return;
+    }
+    const statusMap = { pending: "待处理", running: "编码中", done: "已完成", skipped: "已跳过", failed: "失败" };
+    body.innerHTML = `
+      <div class="rail-sec-head">
+        <span>条目详情</span>
+        <button class="inline-btn" type="button" onclick="setRailTab('monitor')">返回实时监视</button>
+      </div>
+      <h3 class="detail-title">${esc(it.name)}</h3>
+      <div class="kv-list">
+        <div class="kv-row"><span class="kv-k">状态</span><span class="kv-v">${esc(statusMap[it.status] || it.status)}</span></div>
+        ${isVideo ? `<div class="kv-row"><span class="kv-k">档位 / 作者</span><span class="kv-v">${esc(it.tier)}档 · ${esc(it.author || "未分类")}</span></div>` : ""}
+        ${isVideo ? `<div class="kv-row"><span class="kv-k">原始规格</span><span class="kv-v">${it.width}×${it.height} · ${it.mbps}M · ${fmtDur(it.duration)}</span></div>` : `<div class="kv-row"><span class="kv-k">图片组成</span><span class="kv-v">${it.image_count} 张 (${it.jpg_count || 0}J / ${it.png_count || 0}P)</span></div>`}
+        <div class="kv-row"><span class="kv-k">原始体积</span><span class="kv-v">${fmtBytes(it.size)}</span></div>
+        ${it.out_size != null ? `<div class="kv-row"><span class="kv-k">成品体积</span><span class="kv-v" style="color:var(--olive-text);font-weight:600">${fmtBytes(it.out_size)} (${it.pct_of_orig}%)</span></div>` : ""}
+        ${it.crf ? `<div class="kv-row"><span class="kv-k">实测 CRF / VMAF</span><span class="kv-v">CRF ${esc(it.crf)}${it.vmaf ? ` · VMAF ${esc(it.vmaf)}` : ""}</span></div>` : ""}
+        ${it.encoder ? `<div class="kv-row"><span class="kv-k">执行节点</span><span class="kv-v">${esc(it.encoder)}</span></div>` : ""}
+        ${it.reason ? `<div class="kv-row"><span class="kv-k">跳过原因</span><span class="kv-v">${esc(it.reason)}</span></div>` : ""}
+        ${it.error ? `<div class="kv-row"><span class="kv-k">报错信息</span><span class="kv-v" style="color:var(--danger)">${esc(it.error)}</span></div>` : ""}
+      </div>
+      <div class="path-kv">
+        <div><span style="color:var(--muted)">相对路径</span><code>${esc(it.rel_path || it.name)}</code></div>
+      </div>
+      ${it.status === "failed" ? `<button class="btn btn-primary" type="button" onclick="taskAction('retry-item',{id:'${esc(it.id)}'})">重试这一条</button>` : ""}
+    `;
+    return;
+  }
+
+  if (railTab === "logs") {
+    const prev = document.getElementById("railLogStream");
+    const wasBottom = !prev || (prev.scrollHeight - prev.scrollTop - prev.clientHeight < 28);
+    const prevTop = prev ? prev.scrollTop : 0;
+    const logsHtml = (t.logs || []).map((l) => `<div class="log-line ${esc(l.level || "")}">[${esc(l.ts)}] ${esc(l.text)}</div>`).join("") || `<div class="log-line" style="color:var(--muted)">暂无运行日志</div>`;
+    if (!prev || !prev.classList.contains("tall")) {
+      body.innerHTML = `
+        <div class="rail-sec-head"><span>完整运行日志</span><span class="tabular">${(t.logs || []).length} 条</span></div>
+        <div id="railLogStream" class="log-stream tall">${logsHtml}</div>`;
+    } else {
+      prev.innerHTML = logsHtml;
+    }
+    const cur = document.getElementById("railLogStream");
+    if (cur) cur.scrollTop = wasBottom ? cur.scrollHeight : prevTop;
+    return;
+  }
+
+  // Default railTab === "monitor": Active workers + live log tail
+  let workersBlock = "";
+  if (t.scanning) {
+    const spct = t.scanProgress.total > 0 ? Math.round((t.scanProgress.done / t.scanProgress.total) * 100) : 0;
+    workersBlock = `
+      <div class="worker-item">
+        <div class="worker-top"><span>正在扫描只读源目录...</span><span class="worker-pct">${spct}%</span></div>
+        <div class="worker-track"><div class="worker-fill" style="width:${spct}%"></div></div>
+        <div class="worker-stage-row"><span>${t.scanProgress.done} / ${t.scanProgress.total || "?"}</span></div>
+      </div>`;
+  } else if (!hasWorkers) {
+    const overallPct = t.stats.selectedTotal > 0 ? Math.round((t.stats.selectedFinished / t.stats.selectedTotal) * 100) : 0;
+    workersBlock = `
+      <div class="worker-item">
+        <div class="worker-fname" style="${t.lastError ? "color:var(--danger)" : "color:var(--ink-2)"}">${t.lastError ? `上次异常：${esc(t.lastError)}` : "当前处于待机状态"}</div>
+        <div class="worker-track"><div class="worker-fill" style="width:${overallPct}%"></div></div>
+        <div class="worker-stage-row"><span>点击「开始 / 继续压缩」后台自动执行</span><span>总进度 ${overallPct}%</span></div>
+      </div>`;
+  } else {
+    workersBlock = t.workers.map((w) => {
+      const pct = Math.max(0, Math.min(100, w.progressPct || 0));
+      const elapsed = fmtDur((Date.now() - w.startedAt) / 1000);
+      const fname = (w.author ? `${w.author} / ` : "") + w.name;
+      return `
+        <div class="worker-item">
+          <div class="worker-top">
+            <div class="worker-meta-left">
+              <span class="worker-node-tag">${esc(w.nodeLabel)}</span>
+              ${w.tier ? `<span>${esc(w.tier)}档</span>` : ""}
+              <span>${fmtMB(w.size)}</span>
+            </div>
+            <span class="worker-pct">${pct}%</span>
+          </div>
+          <div class="worker-fname" title="${esc(fname)}">${esc(fname)}</div>
+          <div class="worker-track"><div class="worker-fill" style="width:${pct}%"></div></div>
+          <div class="worker-stage-row">
+            <span class="worker-stage-txt" title="${esc(w.stageDetail || w.stage)}">${esc(w.stageDetail || w.stage)}</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0">
+              <span>${elapsed}</span>
+              <button class="worker-abort" type="button" onclick="taskAction('stop-worker',{workerId:'${esc(w.workerId)}'})">中止</button>
+            </span>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  const prevLog = document.getElementById("railLogStream");
+  const wasBottom = !prevLog || (prevLog.scrollHeight - prevLog.scrollTop - prevLog.clientHeight < 28);
+  const prevTop = prevLog ? prevLog.scrollTop : 0;
+  const logsHtml = (t.logs || []).map((l) => `<div class="log-line ${esc(l.level || "")}">[${esc(l.ts)}] ${esc(l.text)}</div>`).join("") || `<div class="log-line" style="color:var(--muted)">暂无运行日志</div>`;
+
+  if (!document.getElementById("railWorkerList")) {
+    body.innerHTML = `
+      <div>
+        <div class="rail-sec-head" style="margin-bottom:6px">
+          <span>实时编码通道</span>
+          <span id="railWorkerCount" class="tabular"></span>
+        </div>
+        <div id="railWorkerList" class="worker-list"></div>
+      </div>
+      <div>
+        <div class="rail-sec-head" style="margin-bottom:8px">
+          <span>最近日志</span>
+          <button class="inline-btn" type="button" onclick="setRailTab('logs')">查看全部</button>
+        </div>
+        <div id="railLogStream" class="log-stream"></div>
+      </div>`;
+  }
+  document.getElementById("railWorkerCount").textContent = hasWorkers ? `${t.workers.length} 路运行中` : "空闲";
+  document.getElementById("railWorkerList").innerHTML = workersBlock;
+  const logEl = document.getElementById("railLogStream");
+  logEl.innerHTML = logsHtml;
+  logEl.scrollTop = wasBottom ? logEl.scrollHeight : prevTop;
+}
+
+function setMobPane(view, tab) {
+  mobView = view;
+  if (tab) {
+    railTab = tab;
+    lastStrategySig = null;
+    const body = document.getElementById("railBody");
+    if (body) body.innerHTML = "";
+  }
+  const wb = document.getElementById("workbenchGrid");
+  if (wb) wb.setAttribute("data-mob-view", mobView);
+  renderWorkspace();
+}
+
+function setRailTab(tab) {
+  railTab = tab;
+  if (window.innerWidth <= 960) mobView = "rail";
+  lastStrategySig = null;
+  const body = document.getElementById("railBody");
+  if (body) body.innerHTML = "";
+  const wb = document.getElementById("workbenchGrid");
+  if (wb) wb.setAttribute("data-mob-view", mobView);
+  renderWorkspace();
+}
+
+function selectRowItem(id) {
+  selectedItemId = id;
+  railTab = "detail";
+  if (window.innerWidth <= 960) mobView = "rail";
+  const body = document.getElementById("railBody");
+  if (body) body.innerHTML = "";
+  const wb = document.getElementById("workbenchGrid");
+  if (wb) wb.setAttribute("data-mob-view", mobView);
+  renderWorkspace();
+}
+
+function toggleTierFilter(k) {
+  tierFilter = tierFilter === k ? null : k;
+  renderWorkspace();
+}
+
+function renderWorkspace() {
+  const root = document.getElementById("appRoot");
+  const t = activeTask;
+  if (!t) {
+    mountedTaskId = null;
+    root.innerHTML = `
+      <div class="empty-state">
+        <h2>还没有压缩任务</h2>
+        <p>直接勾选 NAS 只读目录创建图包或视频压缩任务，临时文件隔离处理并在完成后自动清理。</p>
+        <button class="btn btn-primary" type="button" onclick="openCreateModal()">新建压缩任务</button>
+      </div>`;
+    return;
+  }
+
+  const isVideo = t.type === "video";
+  const isRunning = !!t.queueActive;
+  const hasWorkers = (t.workers || []).length > 0;
+  const pct = t.stats.selectedTotal > 0 ? Math.round((t.stats.selectedFinished / t.stats.selectedTotal) * 100) : 0;
+  const savePct = t.stats.totalOrigBytes > 0 ? Math.round((t.stats.totalSavedBytes / t.stats.totalOrigBytes) * 100) : 0;
+  const subTxt = t.selectedSubpaths?.length ? `已选 ${t.selectedSubpaths.length} 个子目录` : "整目录";
+
+  if (mountedTaskId !== t.id || !document.getElementById("queueTbody")) {
+    mountedTaskId = t.id;
+    lastStrategySig = null;
+    root.innerHTML = `
+      <div id="mobViewBar" class="mob-view-bar" role="tablist"></div>
+      <div id="workbenchGrid" class="workbench" data-mob-view="${mobView}">
+        <main class="main-pane">
+          <section class="task-head">
+            <div class="task-head-left">
+              <div class="task-title-row">
+                <h2 id="wsTitle" class="task-title">${esc(t.name)}</h2>
+                <span class="task-submeta">${isVideo ? "视频压制" : "图包优化"} · ${subTxt}</span>
+              </div>
+              <div class="strategy-inline">
+                <span id="stratSummary" class="tabular"></span>
+                <button class="inline-btn" type="button" onclick="setRailTab('strategy')">调整策略与路径</button>
+              </div>
+            </div>
+            <div id="taskHeadActions" class="task-head-actions"></div>
+          </section>
+
+          <section id="judgmentBand" class="judgment-band"></section>
+
+          <section>
+            <div class="queue-toolbar">
+              <div id="filterTabs" class="filter-tabs" role="tablist"></div>
+              <div class="toolbar-right">
+                <span id="tierFilterBadge"></span>
+                <div class="search-wrap">
+                  <svg class="ico ico-sm" viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.6" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <input class="search-input" id="searchBox" type="text" value="${esc(searchQuery)}" placeholder="搜索文件名或作者..." oninput="onSearchInput(this.value)" />
+                  <span class="kbd-hint">/</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:48px">${isVideo ? "档位" : "类型"}</th>
+                    <th>${isVideo ? "视频名称与规格" : "图包名称与构成"}</th>
+                    <th class="r" style="width:204px">体积变化</th>
+                    <th class="r" style="width:88px">状态</th>
+                  </tr>
+                </thead>
+                <tbody id="queueTbody"></tbody>
+              </table>
+            </div>
+            <div id="tableFoot" class="table-foot"></div>
+          </section>
+        </main>
+
+        <aside class="rail" aria-label="实时监视与详情面板">
+          <div id="railTabs" class="rail-tabs" role="tablist"></div>
+          <div id="railBody" class="rail-body"></div>
+        </aside>
+      </div>`;
+  }
+
+  document.getElementById("stratSummary").textContent = buildStrategySummary(t);
+
+  // Header actions (Primary control + secondary maintenance menu)
+  const actionsEl = document.getElementById("taskHeadActions");
+  const menuOpen = document.getElementById("moreMenuPop")?.classList.contains("open");
+  const arch = t.archive || null;
+  const canArchive = !isRunning && !hasWorkers && !t.scanning && (t.stats.totalDone + t.stats.totalSkipped > 0) && (!arch || arch.state !== "archived") && overview?.archiveConfigured;
+  const canSyncTags = !isRunning && arch && arch.state === "archived" && ["pending_scan", "partial", "error", "skipped_no_auth"].includes(arch.tagSync?.state);
+  const canCleanupOrig = !isRunning && arch && arch.state === "archived" && (arch.pendingCleanupBytes || 0) > 0;
+
+  actionsEl.innerHTML = `
+    ${!isRunning
+      ? `<button class="btn btn-primary" type="button" ${t.scanning ? "disabled" : ""} onclick="startActiveTask()">
+          <svg class="ico ico-sm" viewBox="0 0 16 16" fill="none"><path d="M4.5 3.3l8.5 4.7-8.5 4.7V3.3z" fill="currentColor"/></svg>
+          ${(t.stats.selectedFinished > 0 || hasWorkers) ? "继续压缩" : "开始压缩"}
+        </button>`
+      : `<button class="btn btn-warn" type="button" onclick="taskAction('stop-graceful')">压完当前后停止</button>`}
+    ${canArchive ? `<button class="btn" type="button" onclick="archiveActiveTask()">一键入库</button>` : ""}
+    ${canSyncTags ? `<button class="btn" type="button" onclick="syncActiveTaskTags()">同步标签</button>` : ""}
+    ${canCleanupOrig ? `<button class="btn btn-warn" type="button" onclick="cleanupActiveOriginals()">清理原片 (${fmtBytes(arch.pendingCleanupBytes)})</button>` : ""}
+    ${hasWorkers ? `<button class="btn btn-danger" type="button" onclick="stopActiveNow()">立即停止</button>` : ""}
+    <div class="popover-anchor">
+      <button class="btn btn-ghost" type="button" aria-expanded="${menuOpen ? "true" : "false"}" onclick="toggleMenuPop('moreMenuPop', this)">更多操作</button>
+      <div id="moreMenuPop" class="popover menu-pop ${menuOpen ? "open" : ""}" role="menu">
+        ${isVideo ? `<button class="menu-item" type="button" ${hasWorkers ? "disabled" : ""} onclick="closeAllPopovers();scanExistingOutputs()">核对已有成品</button>` : ""}
+        <button class="menu-item" type="button" ${hasWorkers || t.scanning ? "disabled" : ""} onclick="closeAllPopovers();rescanTask()">重扫只读源目录</button>
+        ${(!isRunning && t.stats.totalFailed > 0) ? `<button class="menu-item" type="button" onclick="closeAllPopovers();taskAction('retry-failed')">重试全部失败 (${t.stats.totalFailed})</button>` : ""}
+        ${(!isRunning && t.stats.totalSkipped > 0) ? `<button class="menu-item" type="button" onclick="closeAllPopovers();retryActiveSkipped()">重试已跳过 (${t.stats.totalSkipped})</button>` : ""}
+        <button class="menu-item danger" type="button" onclick="closeAllPopovers();openDeleteModal('${esc(t.id)}')">删除任务并清理</button>
+      </div>
+    </div>`;
+
+  // Judgment Band
+  document.getElementById("judgmentBand").innerHTML = `
+    <div class="kpi-cluster">
+      <div class="kpi-block">
+        <div class="kpi-k">累计节省空间</div>
+        <div class="kpi-v olive">${fmtGBNum(t.stats.totalSavedBytes)}<span class="unit">GB</span></div>
+        <div class="kpi-d">已完成 ${t.stats.totalDone} 项 · 占总原体积 ${savePct}%</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-k">当前完成进度</div>
+        <div class="kpi-v">${t.stats.selectedFinished}<span class="unit">/ ${t.stats.selectedTotal}</span></div>
+        <div class="kpi-d">进度 ${pct}% · 跳过 ${t.stats.totalSkipped} · 失败 <span style="${t.stats.totalFailed > 0 ? "color:var(--danger);font-weight:600" : ""}">${t.stats.totalFailed}</span></div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-k">待压剩余体量</div>
+        <div class="kpi-v">${fmtGBNum(t.stats.selectedPendingBytes)}<span class="unit">GB</span></div>
+        <div class="kpi-d">总原体积 ${fmtGB(t.stats.totalOrigBytes)}</div>
+      </div>
+    </div>
+    <div class="tier-chart">${buildTierChartHtml(t)}</div>`;
+
+  // Filter tabs
+  document.getElementById("filterTabs").innerHTML = `
+    <button class="ftab ${curFilter==="all"?"active":""}" type="button" role="tab" aria-selected="${curFilter==="all"}" onclick="setFilter('all')">全部<span class="ftab-n">${t.stats.allTotal}</span></button>
+    ${isVideo ? `<button class="ftab ${curFilter==="selected"?"active":""}" type="button" role="tab" aria-selected="${curFilter==="selected"}" onclick="setFilter('selected')">所选档位</button>` : ""}
+    <button class="ftab ${curFilter==="pending"?"active":""}" type="button" role="tab" aria-selected="${curFilter==="pending"}" onclick="setFilter('pending')">待处理<span class="ftab-n">${t.stats.totalPending}</span></button>
+    <button class="ftab ${curFilter==="done"?"active":""}" type="button" role="tab" aria-selected="${curFilter==="done"}" onclick="setFilter('done')">已完成<span class="ftab-n">${t.stats.totalDone}</span></button>
+    ${isVideo ? `<button class="ftab ${curFilter==="skipped"?"active":""}" type="button" role="tab" aria-selected="${curFilter==="skipped"}" onclick="setFilter('skipped')">已跳过<span class="ftab-n">${t.stats.totalSkipped}</span></button>` : ""}
+    <button class="ftab ${curFilter==="failed"?"active":""}" type="button" role="tab" aria-selected="${curFilter==="failed"}" onclick="setFilter('failed')">失败<span class="ftab-n">${t.stats.totalFailed}</span></button>`;
+
+  // Tier filter pill
+  const tfEl = document.getElementById("tierFilterBadge");
+  if (tfEl) {
+    tfEl.innerHTML = tierFilter
+      ? `<span class="tier-filter-chip">${tierFilter}档筛选 <button type="button" aria-label="清除档位筛选" onclick="toggleTierFilter('${tierFilter}')">×</button></span>`
+      : "";
+  }
+
+  // Queue table body
+  document.getElementById("queueTbody").innerHTML = renderRows(t);
+
+  // Mobile view switcher (<= 960px)
+  const mobBar = document.getElementById("mobViewBar");
+  if (mobBar) {
+    mobBar.innerHTML = `
+      <button class="ftab ${mobView==="main"?"active":""}" type="button" onclick="setMobPane('main')">总览与队列</button>
+      <button class="ftab ${mobView==="rail"&&railTab==="monitor"?"active":""}" type="button" onclick="setMobPane('rail','monitor')">实时监视${hasWorkers ? ` (${t.workers.length})` : ""}</button>
+      <button class="ftab ${mobView==="rail"&&railTab==="strategy"?"active":""}" type="button" onclick="setMobPane('rail','strategy')">策略与路径</button>
+      <button class="ftab ${mobView==="rail"&&railTab==="logs"?"active":""}" type="button" onclick="setMobPane('rail','logs')">日志</button>
+      ${selectedItemId ? `<button class="ftab ${mobView==="rail"&&railTab==="detail"?"active":""}" type="button" onclick="setMobPane('rail','detail')">详情</button>` : ""}`;
+  }
+  const wbGrid = document.getElementById("workbenchGrid");
+  if (wbGrid) wbGrid.setAttribute("data-mob-view", mobView);
+
+  // Right rail tabs & body
+  document.getElementById("railTabs").innerHTML = `
+    <button class="rail-tab ${railTab==="monitor"?"active":""}" type="button" role="tab" aria-selected="${railTab==="monitor"}" onclick="setRailTab('monitor')">实时监视${hasWorkers ? ` (${t.workers.length})` : ""}</button>
+    <button class="rail-tab ${railTab==="strategy"?"active":""}" type="button" role="tab" aria-selected="${railTab==="strategy"}" onclick="setRailTab('strategy')">策略与路径</button>
+    <button class="rail-tab ${railTab==="logs"?"active":""}" type="button" role="tab" aria-selected="${railTab==="logs"}" onclick="setRailTab('logs')">日志</button>
+    ${selectedItemId ? `<button class="rail-tab ${railTab==="detail"?"active":""}" type="button" role="tab" aria-selected="${railTab==="detail"}" onclick="setRailTab('detail')">条目详情</button>` : ""}`;
+
+  renderRailBody(t);
+}
+
+function onSearchInput(val) {
+  searchQuery = val;
+  if (activeTask && document.getElementById("queueTbody")) {
+    document.getElementById("queueTbody").innerHTML = renderRows(activeTask);
+  }
+}
+
+// ---------- Actions & Settings ----------
+
+function getTaskUiSettings() {
+  if (!activeTask) return {};
+  if (activeTask.type === "video") {
+    const cbs = document.querySelectorAll(".t-tier-cb");
+    const tiers = cbs.length ? [...document.querySelectorAll(".t-tier-cb:checked")].map((el) => el.value) : (activeTask.settings.tiers || []);
+    const out = {
+      tiers,
+      target: document.getElementById("sTarget")?.value || activeTask.settings.target,
+      maxPercent: Number(document.getElementById("sMaxPct")?.value || activeTask.settings.maxPercent),
+      sortOrder: document.getElementById("sSort")?.value || activeTask.settings.sortOrder,
+    };
+    const ph = document.getElementById("sPerHost");
+    if (ph) out.remotePerHost = Number(ph.value);
+    else if (activeTask.settings.remotePerHost) out.remotePerHost = activeTask.settings.remotePerHost;
+    return out;
+  } else {
+    const out = {
+      target: document.getElementById("sPackTarget")?.value || activeTask.settings.target || "local_vips",
+      format: document.getElementById("sPackFmt")?.value || activeTask.settings.format,
+      quality: Number(document.getElementById("sPackQ")?.value || activeTask.settings.quality),
+      maxEdge: Number(document.getElementById("sPackEdge")?.value ?? activeTask.settings.maxEdge),
+      maxPercent: Number(document.getElementById("sPackMaxPct")?.value || activeTask.settings.maxPercent),
+      sortOrder: document.getElementById("sSort")?.value || activeTask.settings.sortOrder,
+    };
+    const sc = document.getElementById("sPackConc");
+    if (sc) out.concurrency = Number(sc.value);
+    const sp = document.getElementById("sPackPerHost");
+    if (sp) out.remotePerHost = Number(sp.value);
+    return out;
+  }
+}
+
+async function onTaskSettingsChange() {
+  if (!activeTask || activeTask.queueActive) return;
+  try {
+    await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/settings`, "POST", getTaskUiSettings());
+    lastStrategySig = null;
+    await refresh();
+    showToast("策略已保存", "ok");
+  } catch (e) { showToast(e.message, "err"); }
+}
+
+async function startActiveTask() {
+  if (!activeTask) return;
+  const s = getTaskUiSettings();
+  if (activeTask.type === "video" && (!s.tiers || !s.tiers.length)) return showToast("请至少勾选一个档位", "err");
+  try {
+    await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/start`, "POST", s);
+    await refresh();
+    showToast("压缩任务已启动", "ok");
+  } catch (e) {
+    if (e.code === "WINDOWS_ACTIVE") {
+      if (confirm(e.message + "\n\n确定忽略警告强行启动吗？（建议先等 Windows 端停下）")) {
+        try {
+          await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/start`, "POST", { ...s, forceIgnoreWindows: true });
+          await refresh();
+        } catch (e2) { showToast(e2.message, "err"); }
+      }
+    } else showToast(e.message, "err");
+  }
+}
+
+async function stopActiveNow() {
+  if (!activeTask) return;
+  if (!confirm("确定立即中止当前任务的活跃项并清理临时文件？")) return;
+  await taskAction("stop-now");
+}
+
+async function retryActiveSkipped() {
+  if (!activeTask) return;
+  if (!confirm(`将全部已跳过项重置为待处理，按当前上限 ≤${activeTask.settings.maxPercent}% 重新压制？`)) return;
+  await taskAction("retry-skipped");
+}
+
+async function taskAction(action, body = {}) {
+  if (!activeTask) return;
+  try {
+    await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/${action}`, "POST", body);
+    await refresh();
+  } catch (e) { showToast(e.message, "err"); }
+}
+
+async function rescanTask() {
+  if (!activeTask) return;
+  try {
+    const r = await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/rescan`, "POST");
+    await refresh();
+    showToast(`重扫完成：共 ${r.count} 项`, "ok");
+  } catch (e) { showToast(e.message, "err"); }
+}
+
+async function scanExistingOutputs() {
+  if (!activeTask) return;
+  try {
+    const r = await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/scan-existing`, "POST");
+    await refresh();
+    showToast(r.matched > 0 ? `核对完成：新增同步 ${r.matched} 个成品` : "核对完成：没有未登记的新成品", "ok");
+  } catch (e) { showToast(e.message, "err"); }
+}
+
+async function reconcileRemote() {
+  try {
+    const r = await api("/api/reconcile", "POST");
+    await refresh();
+    showToast(r.reattached > 0 ? `已重连 ${r.reattached} 个远程容器` : "已完成节点扫描", "ok");
+  } catch (e) { showToast(e.message, "err"); }
+}
+
+async function cleanupTmp() {
+  try {
+    const r = await api("/api/cleanup-tmp", "POST");
+    await refresh();
+    showToast(r.removed > 0 ? `已清理 ${r.removed} 个空闲临时项，释放 ${fmtBytes(r.freed)}` : "当前没有残留空闲临时文件", "ok");
+  } catch (e) { showToast(e.message, "err"); }
+}
+
+function selectTask(id) {
+  if (selectedTaskId === id) return;
+  selectedTaskId = id;
+  curFilter = "all";
+  tierFilter = null;
+  searchQuery = "";
+  selectedItemId = null;
+  railTab = "monitor";
+  mountedTaskId = null;
+  refresh();
+}
+
+function setFilter(f) {
+  curFilter = f;
+  renderWorkspace();
+}
+
+// ---------- Modals ----------
+
+function openCreateModal() {
+  closeAllPopovers();
+  const m = document.getElementById("createModal");
+  m.classList.add("show");
+  m.setAttribute("aria-hidden", "false");
+  setCreateType("packs");
+  const startRel = overview?.shortcuts?.inboxPacks || "";
+  browseTo(startRel).catch(() => browseTo(""));
+}
+function closeCreateModal() {
+  const m = document.getElementById("createModal");
+  m.classList.remove("show");
+  m.setAttribute("aria-hidden", "true");
+}
+function setCreateType(t) {
+  createType = t;
+  document.getElementById("typeBtnPacks").classList.toggle("active", t === "packs");
+  document.getElementById("typeBtnVideo").classList.toggle("active", t === "video");
+  document.getElementById("createPacksOpts").style.display = t === "packs" ? "flex" : "none";
+  document.getElementById("createVideoOpts").style.display = t === "video" ? "grid" : "none";
+  syncDefaultNames();
+}
+
+async function browseTo(rel) {
+  checkedDirs.clear();
+  document.getElementById("browseFilter").value = "";
+  const d = await api(`/api/browse?rel=${encodeURIComponent(rel || "")}`);
+  browseData = d;
+  document.getElementById("browsePath").textContent = d.hostPath;
+  document.getElementById("btnBrowseUp").disabled = d.parentRel === null;
+  document.getElementById("browseShortcuts").innerHTML = (d.shortcuts || []).map((sc) =>
+    `<button class="btn btn-sm" type="button" onclick="browseTo('${esc(sc.rel)}')">${esc(sc.label)}</button>`
+  ).join("");
+  document.getElementById("browseStats").textContent =
+    `当前目录：${d.stats.dirCount} 个子目录 · ${d.stats.directImages} 张直属图片 · ${d.stats.directVideos} 个直属视频`;
+  renderBrowseList();
+  syncDefaultNames();
+}
+function browseUp() { if (browseData && browseData.parentRel !== null) browseTo(browseData.parentRel); }
+
+function renderBrowseList() {
+  if (!browseData) return;
+  const kw = document.getElementById("browseFilter").value.trim().toLowerCase();
+  const dirs = (browseData.dirs || []).filter((d) => !kw || d.name.toLowerCase().includes(kw));
+  const box = document.getElementById("browseList");
+  if (!dirs.length) {
+    box.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:12px">当前目录下没有更多子目录（将直接压缩当前目录内的文件）</div>`;
+  } else {
+    box.innerHTML = dirs.map((d) => {
+      const ck = checkedDirs.has(d.name);
+      return `<div class="dir-row">
+        <input type="checkbox" ${ck ? "checked" : ""} onchange="toggleDirCheck('${esc(d.name)}', this.checked)" />
+        <div class="dir-name" onclick="browseTo('${esc(d.rel)}')" title="进入 ${esc(d.name)}">
+          <svg class="ico ico-sm" style="color:var(--muted)" viewBox="0 0 16 16" fill="none"><path d="M2 4.3A1.3 1.3 0 0 1 3.3 3h2.9l1.4 1.5h5.1A1.3 1.3 0 0 1 14 5.8v5.9A1.3 1.3 0 0 1 12.7 13H3.3A1.3 1.3 0 0 1 2 11.7V4.3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <span>${esc(d.name)}</span>
+        </div>
+        <span class="dir-cnt">${d.childCount} 项</span>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="browseTo('${esc(d.rel)}')">进入</button>
+      </div>`;
+    }).join("");
+  }
+  updateSelectionHint();
+}
+function toggleDirCheck(name, checked) {
+  if (checked) checkedDirs.add(name); else checkedDirs.delete(name);
+  updateSelectionHint();
+}
+function browseSelectAll(flag) {
+  if (!browseData) return;
+  const kw = document.getElementById("browseFilter").value.trim().toLowerCase();
+  const dirs = (browseData.dirs || []).filter((d) => !kw || d.name.toLowerCase().includes(kw));
+  if (flag) dirs.forEach((d) => checkedDirs.add(d.name)); else checkedDirs.clear();
+  renderBrowseList();
+}
+function updateSelectionHint() {
+  const el = document.getElementById("browseSelectionHint");
+  if (!browseData) return;
+  el.textContent = checkedDirs.size > 0
+    ? `已勾选 ${checkedDirs.size} 个子目录，将仅压缩勾选目录（源目录只读）。`
+    : `未勾选特定子目录：将压缩整个当前目录 ${browseData.hostPath}（源目录只读）。`;
+}
+function syncDefaultNames() {
+  if (!browseData) return;
+  const leaf = browseData.rel ? browseData.rel.split("/").pop() : "nas";
+  const dt = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  document.getElementById("inpTaskName").value = `${leaf} ${createType === "packs" ? "图包压缩" : "视频压缩"}`;
+  document.getElementById("inpOutSubdir").value = `${leaf}-${dt}`;
+  updateOutPreview();
+}
+function updateOutPreview() {
+  const base = createType === "packs"
+    ? (overview?.outRoots?.packs || "/shika_work/packs-compressed")
+    : (overview?.outRoots?.video || "/shika_work/video-compressed");
+  const sub = document.getElementById("inpOutSubdir").value.trim() || "output";
+  document.getElementById("outPreview").textContent = `${base}/${sub}`;
+}
+
+async function submitCreateTask() {
+  if (!browseData) return;
+  const btn = document.getElementById("btnConfirmCreate");
+  btn.disabled = true;
+  btn.textContent = "正在创建并扫描...";
+  try {
+    const settings = createType === "packs"
+      ? {
+          target: document.getElementById("cPackTarget").value,
+          remotePerHost: 1,
+          format: document.getElementById("cPackFmt").value,
+          quality: Number(document.getElementById("cPackQ").value),
+          maxEdge: Number(document.getElementById("cPackEdge").value),
+          maxPercent: 90,
+          concurrency: 2,
+          sortOrder: "size_desc",
+        }
+      : {
+          tiers: ["A", "B", "C"],
+          target: document.getElementById("cVidTarget").value,
+          remotePerHost: 2,
+          minVmaf: 94,
+          maxPercent: Number(document.getElementById("cVidMaxPct").value),
+          nSubsample: 4,
+          sortOrder: "size_desc",
+        };
+    const r = await api("/api/tasks", "POST", {
+      type: createType,
+      srcRel: browseData.rel,
+      selectedSubpaths: checkedDirs.size > 0 ? [...checkedDirs] : null,
+      name: document.getElementById("inpTaskName").value.trim(),
+      outSubdir: document.getElementById("inpOutSubdir").value.trim(),
+      settings,
+    });
+    closeCreateModal();
+    selectedTaskId = r.task.id;
+    curFilter = "all";
+    tierFilter = null;
+    searchQuery = "";
+    selectedItemId = null;
+    railTab = "monitor";
+    mountedTaskId = null;
+    await refresh();
+    showToast("任务已创建并开始扫描", "ok");
+  } catch (e) { showToast(e.message, "err"); }
+  finally {
+    btn.disabled = false;
+    btn.textContent = "创建任务并扫描";
+  }
+}
+
+function openDeleteModal(taskId) {
+  const t = (overview?.tasks || []).find((x) => x.id === taskId);
+  if (!t) return;
+  pendingDeleteTask = t;
+  document.getElementById("delDesc").innerHTML = `确定删除任务 <strong>${esc(t.name)}</strong>（${t.type === "packs" ? "图包压缩" : "视频压缩"} · 已完成 ${t.stats.totalDone}/${t.stats.allTotal}）？`;
+  document.getElementById("delOutPath").textContent = t.outHost;
+  document.getElementById("chkDeleteOutput").checked = false;
+  const m = document.getElementById("deleteModal");
+  m.classList.add("show");
+  m.setAttribute("aria-hidden", "false");
+}
+function closeDeleteModal() {
+  const m = document.getElementById("deleteModal");
+  m.classList.remove("show");
+  m.setAttribute("aria-hidden", "true");
+  pendingDeleteTask = null;
+}
+async function confirmDeleteTask() {
+  if (!pendingDeleteTask) return;
+  const deleteOutput = document.getElementById("chkDeleteOutput").checked;
+  if (deleteOutput && !confirm(`再次确认：你勾选了「同时删除成品目录」\n${pendingDeleteTask.outHost}\n该目录内所有压缩成品将被永久删除！确定吗？`)) return;
+  const btn = document.getElementById("btnConfirmDelete");
+  btn.disabled = true;
+  try {
+    const id = pendingDeleteTask.id;
+    await api(`/api/tasks/${encodeURIComponent(id)}`, "DELETE", { deleteOutput });
+    closeDeleteModal();
+    if (selectedTaskId === id) { selectedTaskId = null; activeTask = null; mountedTaskId = null; }
+    await refresh();
+    showToast("任务已删除并清理", "ok");
+  } catch (e) { showToast(e.message, "err"); }
+  finally { btn.disabled = false; }
+}
+
+// ---------- Keyboard Navigation (workspace-interaction.md) ----------
+document.addEventListener("keydown", (e) => {
+  const tag = document.activeElement?.tagName;
+  const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  const modalOpen = document.querySelector(".modal-mask.show");
+
+  if (e.key === "Escape") {
+    if (modalOpen) { closeCreateModal(); closeDeleteModal(); closeShikaAuthModal(); return; }
+    closeAllPopovers();
+    if (railTab === "detail") setRailTab("monitor");
+    return;
+  }
+  if (modalOpen || inInput) return;
+
+  if (e.key === "/") {
+    const sb = document.getElementById("searchBox");
+    if (sb) { e.preventDefault(); sb.focus(); sb.select(); }
+    return;
+  }
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && activeTask) {
+    const rows = getFilteredItems(activeTask);
+    if (!rows.length) return;
+    e.preventDefault();
+    const idx = rows.findIndex((r) => r.id === selectedItemId);
+    const nextIdx = e.key === "ArrowDown"
+      ? (idx < 0 ? 0 : Math.min(rows.length - 1, idx + 1))
+      : (idx <= 0 ? 0 : idx - 1);
+    selectedItemId = rows[nextIdx].id;
+    railTab = "detail";
+    renderWorkspace();
+    const tr = document.querySelector(`#queueTbody tr[data-id="${CSS.escape(selectedItemId)}"]`);
+    if (tr) tr.scrollIntoView({ block: "nearest" });
+  }
+});
+
+// ---------- Polling Loop ----------
+let refreshing = false;
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    overview = await api("/api/overview");
+    renderNodes(overview);
+
+    const wb = document.getElementById("winBanner");
+    if (overview.otherActiveCount > 0) {
+      wb.style.display = "block";
+      document.getElementById("winBannerText").textContent = `检测到 Windows 端正在运行 ${overview.otherActiveCount} 个视频容器。等其停下后，在「更多操作」中点击「核对已有成品」即可无缝接管。`;
+    } else {
+      wb.style.display = "none";
+    }
+
+    const list = overview.tasks || [];
+    if (!selectedTaskId || !list.some((x) => x.id === selectedTaskId)) {
+      selectedTaskId = list.length ? list[0].id : null;
+    }
+    renderTaskNav();
+
+    if (selectedTaskId) {
+      activeTask = await api(`/api/tasks/${encodeURIComponent(selectedTaskId)}`);
+    } else {
+      activeTask = null;
+    }
+    renderWorkspace();
+  } catch {
+  } finally {
+    refreshing = false;
+  }
+}
+
+// ---------- Shika Auth & One-Click Archive Actions ----------
+let shikaStatus = { configured: false, authenticated: false };
+
+async function refreshShikaStatus() {
+  try {
+    shikaStatus = await api("/api/shika/status");
+    const btn = document.getElementById("btnShikaAuth");
+    const txt = document.getElementById("shikaAuthTxt");
+    if (!btn || !txt) return;
+    if (!shikaStatus.configured) {
+      btn.style.display = "none";
+      return;
+    }
+    btn.style.display = "inline-flex";
+    if (shikaStatus.authenticated) {
+      txt.innerHTML = `<span style="color:var(--olive-text)">● 主库已连</span>`;
+    } else {
+      txt.innerHTML = `<span style="color:var(--warn)">○ 连接主库</span>`;
+    }
+  } catch {}
+}
+
+function openShikaAuthModal() {
+  const m = document.getElementById("shikaAuthModal");
+  if (!m) return;
+  document.getElementById("inpShikaPass").value = "";
+  m.classList.add("show");
+  m.setAttribute("aria-hidden", "false");
+  setTimeout(() => document.getElementById("inpShikaPass")?.focus(), 50);
+}
+function closeShikaAuthModal() {
+  const m = document.getElementById("shikaAuthModal");
+  if (!m) return;
+  m.classList.remove("show");
+  m.setAttribute("aria-hidden", "true");
+}
+async function submitShikaAuth() {
+  const pass = document.getElementById("inpShikaPass").value;
+  if (!pass) return showToast("请输入口令", "err");
+  const btn = document.getElementById("btnSubmitShikaAuth");
+  btn.disabled = true;
+  try {
+    await api("/api/shika/auth", "POST", { passphrase: pass });
+    closeShikaAuthModal();
+    await refreshShikaStatus();
+    showToast("已连接拾刻主库", "ok");
+  } catch (e) {
+    showToast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function archiveActiveTask() {
+  if (!activeTask) return;
+  const allowPartial = activeTask.stats.totalFailed > 0;
+  const msg = allowPartial
+    ? `当前还有 ${activeTask.stats.totalFailed} 个失败项。是否只入库已完成/跳过项（共 ${activeTask.stats.totalDone + activeTask.stats.totalSkipped} 项），并把对应原片移到待清理区？`
+    : `确定将「${activeTask.name}」的 ${activeTask.stats.totalDone + activeTask.stats.totalSkipped} 项成品入主库（原片将移至待清理区，不会立即删除）？`;
+  if (!confirm(msg)) return;
+  try {
+    showToast("正在入库并触发主库扫描，请稍候...", "ok");
+    const r = await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/archive`, "POST", { allowPartial });
+    await refresh();
+    const ts = r.archive?.tagSync;
+    const tagMsg = ts?.state === "done"
+      ? ` · 标签匹配 ${ts.matched}`
+      : ts?.state === "pending_scan"
+      ? " · 扫描仍在进行，稍后点「同步标签」"
+      : ts?.state === "skipped_no_auth"
+      ? " · 未连主库口令，未自动扫库"
+      : "";
+    showToast(`入库完成：压缩 ${r.archive.archivedCount} / 原样 ${r.archive.skippedArchived}${tagMsg}`, "ok");
+  } catch (e) {
+    showToast(e.message, "err");
+  }
+}
+
+async function syncActiveTaskTags() {
+  if (!activeTask) return;
+  try {
+    const r = await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/sync-tags`, "POST", {});
+    await refresh();
+    showToast(`标签同步：匹配 ${r.tagSync.matched}、漏匹配 ${r.tagSync.missed}、新增 ${r.tagSync.tagsAdded}`, r.tagSync.missed ? "err" : "ok");
+  } catch (e) {
+    showToast(e.message, "err");
+  }
+}
+
+async function cleanupActiveOriginals() {
+  if (!activeTask || !activeTask.archive) return;
+  if (!confirm(`确定永久清理「${activeTask.name}」在待清理区的原片（约 ${fmtBytes(activeTask.archive.pendingCleanupBytes)}）？\n\n请确保已在拾刻 App 抽看确认成品画质和播放正常。`)) return;
+  try {
+    const r = await api(`/api/tasks/${encodeURIComponent(activeTask.id)}/cleanup-originals`, "POST", { confirmed: true });
+    await refresh();
+    showToast(`已清理原片，释放 ${fmtBytes(r.freedBytes)}`, "ok");
+  } catch (e) {
+    showToast(e.message, "err");
+  }
+}
+
+refresh();
+refreshShikaStatus();
+setInterval(refresh, 1600);
+setInterval(refreshShikaStatus, 30000);
+</script>
+</body>
+</html>

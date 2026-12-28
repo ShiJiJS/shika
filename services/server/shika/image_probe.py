@@ -62,9 +62,9 @@ def decode(fd, target, metadata_ready):
 
 def main():
     # Stay below the service container budget, leaving room for HTTP and
-    # authentication. Full-resolution WebP frames (45-80 MP) need more than
-    # 512 MiB of virtual address space during libwebp decode.
-    limit_mb = max(512, int(os.environ.get("VV_IMAGE_PROBE_MEMORY_MB", "1536")))
+    # authentication. Full-resolution WebP frames (45-100 MP) need more than
+    # 1536 MiB of virtual address space during libwebp decode.
+    limit_mb = max(512, int(os.environ.get("VV_IMAGE_PROBE_MEMORY_MB", "2560")))
     resource.setrlimit(resource.RLIMIT_AS, (limit_mb * 1024**2, limit_mb * 1024**2))
     resource.setrlimit(resource.RLIMIT_CPU, (15, 16))
     metadata = {}

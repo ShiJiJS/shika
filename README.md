@@ -88,6 +88,7 @@ python3 skills/video-tagging/scripts/install.py --skills-dir /path/to/agent/skil
 | [文档导航](docs/README.md) | 根据安装、使用、维护或开发任务选择入口 |
 | [部署手册](docs/deployment.md) | NAS 首次部署、App 连接和日常维护 |
 | [媒体目录格式](docs/media-layout.md) | 视频与图包存放示例、图包边界、图片排序和支持格式 |
+| [压缩与入库统一流程](docs/compression-and-ingest.md) | 待筛选/直压两条路线、参数标准、一键入库与标签继承 |
 | [开发指南](docs/development.md) | Flutter、VS Code、本地服务、APK 构建与测试 |
 | [服务端说明](services/server/README.md) | 配置、接口、扫描、文件操作与备份规则 |
 | [命令行客户端](apps/cli/README.md) | 登录、扫描、视频查询和视频标签自动化 |
